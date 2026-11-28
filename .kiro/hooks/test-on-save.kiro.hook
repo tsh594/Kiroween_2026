@@ -1,4 +1,4 @@
-﻿{
+{
   "enabled": true,
   "name": "Test Modified Module on Save",
   "description": "Runs targeted tests when server or client source files are saved.",
