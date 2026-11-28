@@ -1,0 +1,13 @@
+﻿{
+  "enabled": true,
+  "name": "Audit Against LESSONS.md",
+  "description": "Cross-checks changes against documented regressions in LESSONS.md.",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Audit recent changes in tandem-app/ against LESSONS.md and .kiro/specs/hybrid-ai-routing/requirements.md to ensure no regressions."
+  }
+}

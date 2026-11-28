@@ -1,0 +1,17 @@
+﻿{
+  "enabled": true,
+  "name": "Test Modified Module on Save",
+  "description": "Runs targeted tests when server or client source files are saved.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "tandem-app/server/src/**/*.js",
+      "tandem-app/client/src/**/*.{js,jsx,ts,tsx}"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Review the saved file against .kiro/steering/tech.md and run any relevant unit or property tests to verify no regressions."
+  }
+}
