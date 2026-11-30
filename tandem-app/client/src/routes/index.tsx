@@ -7,6 +7,7 @@ import { Footer, SiteNav } from "@/components/PageShell";
 import { Chip } from "@/components/SettingsSheet";
 import { Spinner } from "@/components/Spinner";
 import { LINES, speak } from "@/lib/host";
+import { warmUpOnDeviceModel } from "@/lib/ai";
 import { DIRECTIONS, useSettings } from "@/lib/settings";
 import { createRoom, findRoom, hasServer } from "@/lib/room";
 import { useAuth } from "@/lib/auth";
@@ -39,6 +40,11 @@ function Index() {
   // Signed-in players start with their GitHub name (they can still change it).
   useEffect(() => { if (me && !name) setName(me.username.slice(0, 24)); }, [me?.id]);
 
+  // Pre-warm Gemini Nano immediately on initial page load so Card 1 is fast
+  useEffect(() => {
+    if (!s.forceCloud) warmUpOnDeviceModel();
+  }, [s.forceCloud]);
+
   const ready = name.trim().length >= 2;
   const enter = (roomCode: string) => {
     set({ name: name.trim() });
@@ -46,6 +52,7 @@ function Index() {
     void nav({ to: "/room/$code", params: { code: roomCode.toUpperCase() } });
   };
   const create = async () => {
+    if (!s.forceCloud) warmUpOnDeviceModel();
     setBusy("create"); setError("");
     try { const c = await createRoom(); toast.success(`Room ${c} is ready. Share the code with your friends!`); enter(c); }
     catch { setError(WAKING); setBusy(""); }
@@ -54,6 +61,7 @@ function Index() {
     e?.preventDefault();
     const c = code.trim().toUpperCase();
     if (!ready || c.length < 3) return;
+    if (!s.forceCloud) warmUpOnDeviceModel();
     setBusy("join"); setError("");
     try {
       const r = await findRoom(c);
@@ -81,7 +89,10 @@ function Index() {
           className="glass mx-auto mt-10 w-full max-w-xl space-y-6 overflow-hidden rounded-3xl p-5 sm:p-8">
           <fieldset disabled={!!busy} className="space-y-6">
             <Field label="Your name">
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder="e.g. 王小明 (Wang Xiaoming)" autoComplete="nickname"
+              <input value={name} onChange={(e) => {
+                setName(e.target.value);
+                if (!s.forceCloud && e.target.value.trim().length >= 2) warmUpOnDeviceModel();
+              }} maxLength={24} placeholder="e.g. 王小明 (Wang Xiaoming)" autoComplete="nickname"
                 className="w-full rounded-lg border border-input bg-background/60 px-4 py-3 text-lg outline-none focus:ring-2 focus:ring-ring" />
             </Field>
             <Field label="I already know…">

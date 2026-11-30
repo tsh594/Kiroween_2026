@@ -264,22 +264,32 @@ function WordFace({ state, meName }: { state: RoomState; meName: string }) {
   const { s } = useSettings();
   const reveal = state.phase === "reveal";
   const showZh = s.dir === "ja2zh";
-  const [aiOutput, setAiOutput] = useState<AiResult<string> | null>(null);
+  const fact = personalFact(w, meName, state.round);
+  const [sentenceOut, setSentenceOut] = useState<AiResult<string> | null>(null);
+  const [mnemonicOut, setMnemonicOut] = useState<AiResult<string> | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
 
-  // Reset AI output whenever a new card is dealt
-  useEffect(() => { setAiOutput(null); }, [state.round, state.phase]);
+  // Reset AI outputs cleanly only when a new card is dealt
+  useEffect(() => {
+    setSentenceOut(null);
+    setMnemonicOut(null);
+    setAiBusy(false);
+  }, [state.round]);
 
   const handleContext = async () => {
     setAiBusy(true);
+    const targetMeaning = state.options[state.correct] || (showZh ? w.zh : w.ja);
+    const trapMeaning = showZh ? w.ja : w.zh;
     try {
       const res = await generateContextSentence(
         showZh ? w.zhForm : w.form,
         showZh ? w.pinyin : w.reading,
+        targetMeaning,
+        trapMeaning,
         showZh ? "Chinese" : "Japanese",
         s.forceCloud
       );
-      setAiOutput(res);
+      setSentenceOut(res);
     } catch {
       toast.error("AI sentence unavailable right now.");
     } finally { setAiBusy(false); }
@@ -288,8 +298,8 @@ function WordFace({ state, meName }: { state: RoomState; meName: string }) {
   const handleMnemonic = async () => {
     setAiBusy(true);
     try {
-      const res = await generateLanguageMnemonic(w.form, w.reading, w.pinyin, w.ja, w.zh, w.relation, s.forceCloud);
-      setAiOutput(res);
+      const res = await generateLanguageMnemonic(w.form, w.reading, w.pinyin, w.ja, w.zh, w.relation, fact, s.forceCloud);
+      setMnemonicOut(res);
     } catch {
       toast.error("AI memory trick unavailable right now.");
     } finally { setAiBusy(false); }
@@ -325,7 +335,8 @@ function WordFace({ state, meName }: { state: RoomState; meName: string }) {
           <span dir="ltr" className="mt-4 px-2 font-display text-lg italic md:text-xl">What does it mean in {showZh ? "Chinese" : "Japanese"}?</span>
         </div>
       )}
-      {/* During Question Phase (under "What does it mean in...") */}
+
+      {/* Question Phase only: Spoiler-Free Context Sentence */}
       {!reveal && (
         <div className="mt-3">
           <button
@@ -334,42 +345,41 @@ function WordFace({ state, meName }: { state: RoomState; meName: string }) {
             disabled={aiBusy}
             className="rounded-full border border-paper-ink/30 px-3 py-1 text-xs font-semibold hover:bg-paper-ink/10 disabled:opacity-50"
           >
-            {aiBusy ? "Thinking…" : "💬 See in a sentence"}
+            {aiBusy ? "Thinking…" : "✨ AI Hint"}
           </button>
-          {aiOutput && (
+          {sentenceOut && (
             <div className="mt-2 rounded-lg bg-paper-ink/10 p-2 text-xs">
-              <p className="font-['Noto_Serif_JP'] text-sm font-semibold">{aiOutput.data}</p>
+              <p className="font-['Noto_Serif_JP'] text-sm font-semibold">{sentenceOut.data}</p>
               <span className="mt-1 inline-block text-[10px] uppercase tracking-wider opacity-70">
-                {aiOutput.source === "on-device" ? "⚡ On-Device (Nano)" : "☁️ Cloud (Gemini)"} · {aiOutput.ms}ms
+                {sentenceOut.source === "on-device" ? "⚡ On-Device (Nano)" : "☁️ Cloud (Gemini)"} · {sentenceOut.ms}ms
               </span>
             </div>
           )}
         </div>
       )}
+
+      {/* Reveal Phase only: Fun Fact + Integrated AI Memory Trick */}
       {reveal && (
-        <div className="max-h-28 overflow-y-auto rounded-lg border border-paper-ink/20 p-3 text-[11px] italic leading-snug [overflow-wrap:anywhere] md:text-xs">
-          ✦ For {meName}: {personalFact(w, meName, state.round)}
-        </div>
-      )}
-      {/* During Reveal Phase (under the fun fact box) */}
-      {reveal && (
-        <div className="mt-2">
-          {!aiOutput ? (
-            <button
-              type="button"
-              onClick={handleMnemonic}
-              disabled={aiBusy}
-              className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground disabled:opacity-50"
-            >
-              {aiBusy ? "Generating…" : "✨ AI Memory Trick"}
-            </button>
-          ) : (
-            <div className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs">
-              <p className="font-semibold">{aiOutput.data}</p>
-              <span className="mt-1 inline-block text-[10px] uppercase tracking-wider opacity-70">
-                {aiOutput.source === "on-device" ? "⚡ On-Device (Nano)" : "☁️ Cloud (Gemini)"} · {aiOutput.ms}ms
-              </span>
+        <div className="mt-2 rounded-lg border border-paper-ink/20 p-2.5 text-center text-[11px] leading-snug [overflow-wrap:anywhere] md:text-xs">
+          {!mnemonicOut ? (
+            <div className="flex flex-col items-center">
+              <p className="italic">✦ For {meName}: {fact}</p>
+              <button
+                type="button"
+                onClick={handleMnemonic}
+                disabled={aiBusy}
+                className="mt-2 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground disabled:opacity-50"
+              >
+                {aiBusy ? "Generating…" : "✨ Turn into AI Memory Trick"}
+              </button>
             </div>
+          ) : (
+            <>
+              <p className="font-semibold">✨ {mnemonicOut.data}</p>
+              <span className="mt-1 inline-block text-[10px] uppercase tracking-wider opacity-70">
+                {mnemonicOut.source === "on-device" ? "⚡ On-Device (Nano)" : "☁️ Cloud (Gemini)"} · {mnemonicOut.ms}ms
+              </span>
+            </>
           )}
         </div>
       )}

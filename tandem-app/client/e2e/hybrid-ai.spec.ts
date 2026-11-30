@@ -20,7 +20,7 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
         const isMnemonic = postData.includes("memory hook") || postData.includes("contrast memory trick");
         const mockText = isMnemonic
           ? "In Japanese you write a polite letter on paper, while in Chinese you reach for the toilet paper roll."
-          : "Japanese: 手紙を書きました。\nClue: I wrote a [ ___ ].";
+          : "I wrote a _____ to my friend.";
 
         await route.fulfill({
           status: 200,
@@ -54,7 +54,7 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
     await dealBtn.click();
 
     // Trigger Context Sentence -> must hit cloud and show Cloud badge
-    const sentenceBtn = page.getByRole("button", { name: /See in a sentence/i });
+    const sentenceBtn = page.getByRole("button", { name: /AI Hint/i });
     await expect(sentenceBtn).toBeVisible({ timeout: 15000 });
     await sentenceBtn.dispatchEvent("click");
 
@@ -79,7 +79,7 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
             if (text.includes("memory")) {
               return "In Japanese it means letter, while in Chinese it means toilet paper.";
             }
-            return "Japanese: 手紙を書きました。\nClue: I wrote a [ ___ ].";
+            return "I wrote a _____ to my friend.";
           },
           destroy: () => {},
         }),
@@ -101,7 +101,7 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
     await expect(dealBtn).toBeVisible({ timeout: 15000 });
     await dealBtn.click();
 
-    const sentenceBtn = page.getByRole("button", { name: /See in a sentence/i });
+    const sentenceBtn = page.getByRole("button", { name: /AI Hint/i });
     await expect(sentenceBtn).toBeVisible({ timeout: 15000 });
 
     // Simulate airplane mode / Wi-Fi drop mid-game
@@ -109,14 +109,14 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
 
     await sentenceBtn.dispatchEvent("click");
     await expect(page.getByText(/On-Device \(Nano\)/i)).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(/Clue:/i)).toBeVisible();
+    await expect(page.getByText(/_____/)).toBeVisible();
     expect(cloudRequests).toBe(0);
 
     // Restore network to submit answer & verify post-reveal On-Device mnemonic
     await context.setOffline(false);
     await page.locator("button").filter({ hasText: /^A/ }).first().dispatchEvent("click");
 
-    const mnemonicBtn = page.getByRole("button", { name: /AI Memory Trick/i });
+    const mnemonicBtn = page.getByRole("button", { name: /Turn into AI Memory Trick/i });
     await expect(mnemonicBtn).toBeVisible({ timeout: 15000 });
     await mnemonicBtn.dispatchEvent("click");
 
@@ -134,6 +134,16 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ id: 1, username: "parth33320", avatar_url: null, created_at: new Date().toISOString(), settings: null, stats: { games: 0, best: 0, words: 0, traps: 0 } }),
+      });
+    });
+
+    // Auto-verify now checks the DB first; echo the first candidate back so 勉強 passes.
+    await page.route("**/api/words/pick-new", async (route) => {
+      const body = route.request().postDataJSON() as { candidates?: unknown[] };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(body.candidates?.[0] ?? { form: "勉強" }),
       });
     });
 
@@ -186,5 +196,53 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
     await expect(page.locator("input[value='miǎnqiǎng']")).toBeVisible();
     await expect(page.locator("input[value='study']")).toBeVisible();
     await expect(page.locator("input[value='reluctant or force']")).toBeVisible();
+  });
+
+  test("Test 4: Empty-box batch discovery respects selected tab and deduplicates against DB", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("tandem-token", "mock.jwt.token");
+    });
+    await page.route("**/api/me", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ id: 1, username: "parth33320", avatar_url: null, created_at: new Date().toISOString(), settings: null, stats: { games: 0, best: 0, words: 0, traps: 0 } }),
+      });
+    });
+    await page.route("**/*firebaseappcheck.googleapis.com**", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: "mock-jwt", ttl: "3600s" }) });
+    });
+    await page.route("**/*firebasevertexai.googleapis.com**", async (route) => {
+      const postData = route.request().postData() || "";
+      const isTrueFriend = postData.includes("True friends");
+      const mockList = isTrueFriend
+        ? [{ form: "図書館", reading: "toshokan", pinyin: "túshūguǎn", meaning_ja: "library", meaning_zh: "library", relation: "true", note: "Both languages use the exact same characters for library." }]
+        : [{ form: "汽車", reading: "kisha", pinyin: "qìchē", meaning_ja: "steam train", meaning_zh: "automobile", relation: "false", note: "Steam train in Japanese vs car in Chinese." }];
+
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(mockList) }], role: "model" }, finishReason: "STOP" }] }),
+      });
+    });
+    await page.route("**/api/words/pick-new", async (route) => {
+      const body = route.request().postDataJSON() as { candidates?: unknown[] };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body.candidates?.[0] ?? {}) });
+    });
+
+    await page.goto("/words/new", { waitUntil: "networkidle" });
+
+    // Click Auto-Fill with empty CHARACTERS on False friend tab
+    await page.getByRole("button", { name: /Auto-Fill & Verify with AI/i }).dispatchEvent("click");
+    await expect(page.locator("input[value='汽車']")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("input[value='steam train']")).toBeVisible();
+    await expect(page.locator("input[value='automobile']")).toBeVisible();
+
+    // Switch to True friend tab, clear CHARACTERS, and click Auto-Fill again
+    await page.getByRole("button", { name: /^True friend$/i }).click();
+    await page.locator("input[lang='ja']").fill("");
+    await page.getByRole("button", { name: /Auto-Fill & Verify with AI/i }).dispatchEvent("click");
+    await expect(page.locator("input[value='図書館']")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("input[value='library']")).toBeVisible();
   });
 });

@@ -1,6 +1,6 @@
 // Presenters for community words: a card, vote buttons and the add/edit form.
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, ApiError, RELATION_STYLE, type CommunityWord, type WordInput } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -88,15 +88,17 @@ export function WordForm({ initial, submitLabel, onSubmit, onCancel }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [aiFilling, setAiFilling] = useState(false);
+  const triedForms = useRef<string[]>([]);
   const same = f.relation === "true";
   const up = (p: Partial<WordInput>) => { setF((x) => ({ ...x, ...p })); setErrors((e) => { const n = { ...e }; for (const k of Object.keys(p)) delete n[k]; return n; }); };
 
   const autoFillWithCloud = async () => {
-    if (!f.form.trim()) { toast.error("Enter Chinese/Japanese characters first."); return; }
     setAiFilling(true);
     try {
-      const { data, ms } = await verifyAndEnrichWord(f.form.trim());
+      const { data, ms } = await verifyAndEnrichWord(f.form.trim(), f.relation, triedForms.current);
+      if (data.form) triedForms.current.push(data.form);
       up({
+        form: data.form,
         reading: data.reading,
         pinyin: data.pinyin,
         meaning_ja: data.meaning_ja,
@@ -104,9 +106,14 @@ export function WordForm({ initial, submitLabel, onSubmit, onCancel }: {
         relation: data.relation,
         note: data.note,
       });
-      toast.success(`Verified via ☁️ Cloud Gemini in ${ms}ms!`);
-    } catch {
-      toast.error("Could not auto-verify word. Please fill fields manually.");
+      toast.success(
+        f.form.trim()
+          ? `Verified via ☁️ Cloud Gemini in ${ms}ms!`
+          : `Discovered "${data.form}" via ☁️ Cloud Gemini in ${ms}ms!`
+      );
+    } catch (err) {
+      const msg = (err as { message?: string })?.message;
+      toast.error(msg || "Could not auto-fill word. Please try again.");
     } finally { setAiFilling(false); }
   };
 
@@ -146,10 +153,10 @@ export function WordForm({ initial, submitLabel, onSubmit, onCancel }: {
               <button
                 type="button"
                 onClick={autoFillWithCloud}
-                disabled={aiFilling || !f.form.trim()}
+                disabled={aiFilling}
                 className="rounded-lg border border-primary px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-40"
               >
-                {aiFilling ? "Verifying in Cloud…" : "☁️ Auto-Fill & Verify with AI"}
+                {aiFilling ? "Generating in Cloud…" : "☁️ Auto-Fill & Verify with AI"}
               </button>
             </div>
           </Field>

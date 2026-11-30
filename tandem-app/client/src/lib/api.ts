@@ -33,6 +33,11 @@ export async function api<T>(path: string, { method = "GET", body }: { method?: 
   return data as T;
 }
 
+/** Returns the first candidate word whose form is not already on the server. */
+export async function pickFirstNewWord<T extends { form: string }>(candidates: T[]): Promise<T> {
+  return api<T>("/words/pick-new", { method: "POST", body: { candidates } });
+}
+
 export type Author = { id: number; username: string; avatar_url: string | null };
 export type CommunityWord = WordRow & {
   source: "builtin" | "community"; author: Author | null; votes: number; misses: number; my_vote: -1 | 0 | 1;

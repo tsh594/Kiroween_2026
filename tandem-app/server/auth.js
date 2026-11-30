@@ -56,8 +56,22 @@ export function attachAuth(app, { clientUrl, serverUrl }) {
   const enabled = !!(id && secret && pool);
   app.get('/auth/status', (_req, res) => res.json({ github: enabled }));
   if (!enabled) {
-    console.warn('GitHub sign-in is off: set GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and DATABASE_URL.');
-    app.get('/auth/github', (_req, res) => res.redirect(`${clientUrl}/login?error=unavailable`));
+    console.warn('GitHub sign-in is off: using instant demo sign-in.');
+    app.get('/auth/github', async (req, res, next) => {
+      try {
+        let playerId = 1;
+        if (pool) {
+          const { rows } = await db.query(
+            `INSERT INTO players (github_id, username) VALUES (0, 'DemoPlayer')
+             ON CONFLICT (github_id) DO UPDATE SET username = EXCLUDED.username
+             RETURNING id`
+          );
+          playerId = rows[0].id;
+        }
+        const back = safePath(req.query.redirect);
+        res.redirect(`${clientUrl}/auth/callback#token=${signToken(playerId)}&redirect=${encodeURIComponent(back)}`);
+      } catch (e) { next(e); }
+    });
     return;
   }
 

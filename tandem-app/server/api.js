@@ -1,7 +1,7 @@
 // REST API: community words, the signed-in player's data, the leaderboard and the admin reset.
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { validateWord } from './content.js';
+import { validateWord, WORD_ROWS } from './content.js';
 import { db, pool, resetDatabase } from './db.js';
 import { optionalAuth, requireAuth } from './auth.js';
 
@@ -14,7 +14,66 @@ const WORD_FIELDS = ['form', 'zh_form', 'reading', 'pinyin', 'meaning_ja', 'mean
 /** Express 4 doesn't catch rejected promises; pass them to the error handler. */
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 export const httpError = (status, message, extra) => Object.assign(new Error(message), { status, ...extra });
-const needDb = (_req, _res, next) => next(pool ? undefined : httpError(503, 'The database is not connected yet. Try again in a minute.'));
+
+// In-memory fallback so the word pool, leaderboard, sign-in and /words/new work with no Postgres.
+const memWords = WORD_ROWS.map((w) => ({
+  ...w,
+  source: 'builtin',
+  author: null,
+  votes: 0,
+  misses: 0,
+  my_vote: 0,
+  in_deck: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+}));
+const memScores = [];
+
+const memFallback = (req, res, next) => {
+  if (pool) return next();
+  if (req.method === 'GET' && req.path === '/words') {
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const rel = req.query.relation;
+    const src = req.query.source;
+    let list = memWords.filter((w) => (!src || src === 'all' || w.source === src) && (!rel || w.relation === rel));
+    if (q) list = list.filter((w) => [w.form, w.meaning_ja, w.meaning_zh, w.reading, w.pinyin].some((v) => v?.toLowerCase().includes(q)));
+    return res.json({ words: list.slice(0, 24), page: 1, hasMore: list.length > 24, approveAt: APPROVE_AT });
+  }
+  if (req.method === 'POST' && req.path === '/words') {
+    const f = clean(req.body ?? {});
+    assertValid(f);
+    const created = {
+      id: memWords.length + 1001, ...f, zh_form: f.zh_form || f.form, note: f.note || null,
+      source: 'community', author: { id: 1, username: 'DemoPlayer', avatar_url: null },
+      votes: 1, misses: 0, my_vote: 1, in_deck: false,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+    memWords.unshift(created);
+    return res.status(201).json(created);
+  }
+  if (req.method === 'GET' && /^\/words\/\d+$/.test(req.path)) {
+    const id = Number(req.path.split('/').pop());
+    const found = memWords.find((w) => w.id === id);
+    return found ? res.json(found) : res.status(404).json({ error: 'Word not found.' });
+  }
+  if (req.method === 'POST' && req.path === '/words/pick-new') {
+    const candidates = Array.isArray(req.body?.candidates) ? req.body.candidates : [];
+    const forms = candidates.map((c) => String(c?.form || '').trim()).filter(Boolean);
+    if (!forms.length) return res.status(400).json({ error: 'No candidate words provided.' });
+    const taken = new Set(memWords.map((w) => w.form));
+    const fresh = candidates.find((c) => !taken.has(String(c?.form || '').trim()));
+    if (!fresh) return res.status(409).json({ error: 'All suggested words are already on the table. Try again!' });
+    return res.json(fresh);
+  }
+  if (req.method === 'GET' && req.path === '/leaderboard') {
+    const direction = req.query.direction || 'zh2ja';
+    return res.json({ direction, sort: req.query.sort || 'score', entries: memScores.filter((s) => s.direction === direction) });
+  }
+  if (req.method === 'GET' && req.path === '/me') {
+    return res.json({ id: 1, username: 'DemoPlayer', avatar_url: null, created_at: new Date().toISOString(), settings: null, stats: { games: 0, best: 0, words: memWords.filter((w) => w.source === 'community').length, traps: 0 } });
+  }
+  return res.status(503).json({ error: 'Connect DATABASE_URL for full persistence.' });
+};
 function parseId(v, what = 'Word') {
   if (!/^[1-9]\d{0,9}$/.test(String(v)) || Number(v) > 2147483647) throw httpError(400, `${what} id must be a positive whole number.`);
   return Number(v);
@@ -60,7 +119,21 @@ async function ownWord(req) {
 
 export function createApi() {
   const api = Router();
-  api.use(needDb);
+  api.use(memFallback);
+
+  // Takes an array of AI candidate objects and returns the first one not already in the DB
+  api.post('/words/pick-new', ah(async (req, res) => {
+    const candidates = Array.isArray(req.body?.candidates) ? req.body.candidates : [];
+    const forms = candidates.map((c) => String(c?.form || '').trim()).filter(Boolean);
+    if (!forms.length) throw httpError(400, 'No candidate words provided.');
+
+    const { rows } = await db.query('SELECT form FROM words WHERE form = ANY($1)', [forms]);
+    const taken = new Set(rows.map((r) => r.form));
+    const fresh = candidates.find((c) => !taken.has(String(c?.form || '').trim()));
+
+    if (!fresh) throw httpError(409, 'All suggested words are already on the table. Try again!');
+    res.json(fresh);
+  }));
 
   // ---- Community words ---------------------------------------------------
   // GET /api/words?source=community|builtin|all&relation=true|false|partial&sort=top|new|missed&q=&page=1
