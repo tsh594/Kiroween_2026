@@ -17,7 +17,7 @@ test.describe("Tandem Hybrid AI End-to-End Verification", () => {
       await page.route("**/*firebasevertexai.googleapis.com**", async (route) => {
         cloudRequests++;
         const postData = route.request().postData() || "";
-        const isMnemonic = postData.includes("memory hook") || postData.includes("contrast memory trick");
+        const isMnemonic = postData.includes("Based on:");
         const mockText = isMnemonic
           ? "In Japanese you write a polite letter on paper, while in Chinese you reach for the toilet paper roll."
           : "I wrote a _____ to my friend.";

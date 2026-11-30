@@ -20,6 +20,18 @@ Tandem is a timed web-based quiz game about how much Chinese and Japanese words 
 
 Our project is inspired by the funny mistakes language learners make when they guess words across Chinese and Japanese. For example, the word 手紙 means a written letter in Japanese, but it means toilet paper in Chinese. We wanted to build a game that turns these common character traps into a fun quiz game that helps users learn words using real data.
 
+## What We Built for #BuildHybridAI 2026 & Kiroween
+
+Building on our multiplayer Chinese × Japanese word game **Tandem**, we integrated **Firebase AI Logic (`firebase/ai`)** and **Firebase App Check** to combine zero-latency on-device inference (**Gemini Nano**) with high-accuracy cloud inference (**Gemini Flash**):
+
+- **On-Device Gameplay Hints (`InferenceMode.PREFER_ON_DEVICE`):**
+  - **✨ AI Hint (During 20s Timer):** Generates a direction-aware, fill-in-the-blank English context sentence grounded in the round's target language (`zh2ja` vs. `ja2zh`) while automatically redacting the answer and avoiding the other language's false-friend trap meaning. Pre-warms Chrome's local Gemini Nano session on load and works **100% offline**.
+  - **✨ Turn into AI Memory Trick (Post-Reveal):** Transforms each card's curated etymology note into a concise, language-anchored memory hook linking the Japanese reading, Mandarin pinyin, and meanings.
+- **Cloud Linguistics Referee (`InferenceMode.ONLY_IN_CLOUD`):**
+  - On `/words/new`, players can type a CJK word or leave the field blank and click **☁️ Auto-Fill & Verify with AI** to discover and verify new **False friends**, **Half friends**, or **True friends** via Gemini in the cloud—complete with romaji reading, toned pinyin, English definitions, etymology notes, and single-query PostgreSQL deduplication (`POST /api/words/pick-new`).
+- **Live Inference Mode Switcher & Telemetry:**
+  - Players can switch between **⚡ Hybrid (Nano + Cloud)** and **☁️ Cloud Only** inside **Settings** and inspect real-time execution source and latency badges (`⚡ On-Device (Nano)` vs. `☁️ Cloud (Gemini)`) on every AI response.
+
 ---
 
 ## Tech Stack

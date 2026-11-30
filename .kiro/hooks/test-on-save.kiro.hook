@@ -6,12 +6,12 @@
   "when": {
     "type": "fileEdited",
     "patterns": [
-      "tandem-app/server/src/**/*.js",
+      "tandem-app/server/*.js",
       "tandem-app/client/src/**/*.{js,jsx,ts,tsx}"
     ]
   },
   "then": {
     "type": "askAgent",
-    "prompt": "Review the saved file against .kiro/steering/tech.md and run any relevant unit or property tests to verify no regressions."
+    "prompt": "Review the saved file against .kiro/steering/tech.md and run `npm test` in tandem-app/client to verify no regressions."
   }
 }
