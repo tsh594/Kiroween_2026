@@ -52,7 +52,32 @@ npm run dev
 - **Backend API:** `http://localhost:3001`
 
 ### Environment Variables
-Configure your `.env` file with required Firebase and API credentials.
+
+Create two `.env` files (or run `.\start-local.ps1` on Windows to generate defaults automatically):
+
+1. **Backend (`tandem-app/server/.env`):**
+   ```env
+   PORT=3001
+   CLIENT_ORIGIN=http://localhost:3000
+   SERVER_URL=http://localhost:3001
+   # Optional: omit DATABASE_URL and GitHub keys to use built-in in-memory storage & demo sign-in
+   DATABASE_URL=
+   GITHUB_CLIENT_ID=
+   GITHUB_CLIENT_SECRET=
+   SESSION_SECRET=local-dev-secret
+   ADMIN_KEY=admin123
+   ```
+
+2. **Frontend (`tandem-app/client/.env`):**
+   ```env
+   VITE_API_URL=http://localhost:3001
+   VITE_FIREBASE_API_KEY=your_firebase_api_key
+   VITE_FIREBASE_AUTH_DOMAIN=your_://firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=your_project_id
+   VITE_FIREBASE_APP_ID=your_firebase_app_id
+   VITE_RECAPTCHA_SITE_KEY=your_recaptcha_site_key
+   ```
+   *(Note: If testing on-device Gemini Nano in Chrome, `✨ AI Hint` and `✨ Turn into AI Memory Trick` run locally even without Firebase cloud keys.)*
 
 ---
 
