@@ -2,8 +2,10 @@
   "name": "tandem-hybrid-ai",
   "private": true,
   "scripts": {
-    "setup": "npm install --prefix tandem-app/server && npm install --prefix tandem-app/client",
-    "dev": "npx concurrently -k -n SERVER,CLIENT -c green,cyan \"npm start --prefix tandem-app/server\" \"npm run dev --prefix tandem-app/client -- --port 3000\"",
+    "init:env": "node -e \"const fs=require('fs'); if(!fs.existsSync('tandem-app/server/.env')) fs.writeFileSync('tandem-app/server/.env','PORT=3001\\nCLIENT_ORIGIN=http://localhost:3000\\nSERVER_URL=http://localhost:3001\\n'); if(!fs.existsSync('tandem-app/client/.env')) fs.writeFileSync('tandem-app/client/.env','VITE_API_URL=http://localhost:3001\\n');\"",
+    "setup": "npm run init:env && npm install --prefix tandem-app/server && npm install --prefix tandem-app/client",
+    "dev": "npm run init:env && npx concurrently -k -n SERVER,CLIENT -c green,cyan \"npm start --prefix tandem-app/server\" \"npm run dev --prefix tandem-app/client -- --port 3000\"",
+    "start": "npm run setup && npm run dev",
     "test": "npm test --prefix tandem-app/client",
     "test:e2e": "npm run test:e2e --prefix tandem-app/client"
   }

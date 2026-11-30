@@ -40,15 +40,18 @@ Tandem combines on-device inference (**Gemini Nano** via Firebase AI Logic) with
 - **Node.js 20.19+ (or 22.12+)**
 - *(Optional)* **PostgreSQL** (`DATABASE_URL`) — falls back automatically to an in-memory database if omitted.
 
-### One-Command Quick Start
+### One-Command Zero-Config Start (Windows, macOS & Linux)
+
+No PostgreSQL database or GitHub OAuth keys are required—the server automatically uses built-in in-memory storage (340 words) and instant demo sign-in when `.env` credentials are omitted:
+
 ```bash
 git clone https://github.com/parth33320/hybrid-ai
 cd hybrid-ai
-npm run setup
-npm run dev
+npm start
 ```
+*(Or on Windows PowerShell, run `.\start-local.ps1`.)*
 
-- **Frontend:** `http://localhost:3000`
+- **Open Game:** `http://localhost:3000`
 - **Backend API:** `http://localhost:3001`
 
 ### Environment Variables
