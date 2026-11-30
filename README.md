@@ -2,7 +2,7 @@
 
 CodePath WEB103 Final Project
 
-Designed and developed by: Parth Patel, Robert Cunningham, Tasneem Shabana, Hunter Smith, George Liu
+Designed and developed by: Parth Patel Tasneem Shabana, and George Liu.
 
 🔗 Link to deployed app: **https://tandem-table.localhost.cc**
 
