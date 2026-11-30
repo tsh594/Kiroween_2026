@@ -1,0 +1,10 @@
+{
+  "name": "tandem-hybrid-ai",
+  "private": true,
+  "scripts": {
+    "setup": "npm install --prefix tandem-app/server && npm install --prefix tandem-app/client",
+    "dev": "npx concurrently -k -n SERVER,CLIENT -c green,cyan \"npm start --prefix tandem-app/server\" \"npm run dev --prefix tandem-app/client -- --port 3000\"",
+    "test": "npm test --prefix tandem-app/client",
+    "test:e2e": "npm run test:e2e --prefix tandem-app/client"
+  }
+}
