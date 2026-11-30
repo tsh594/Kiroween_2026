@@ -109,10 +109,11 @@ export async function generateContextSentence(
   targetLang: "Japanese" | "Chinese",
   forceCloud = false
 ): Promise<AiResult<string>> {
-  const prompt = `Write ONE short, natural everyday English sentence (under 15 words) where the missing word "_____" means "${targetMeaning}".
+  const primaryMeaning = targetMeaning.split("/")[0]?.trim() || targetMeaning;
+  const prompt = `Write ONE short, natural everyday English sentence (under 15 words) where the missing word "_____" means "${primaryMeaning}".
 Rules:
-- The blank "_____" MUST be a natural synonym or exact fit for "${targetMeaning}".
-- NEVER write the word "${targetMeaning}" itself; put "_____" in its place.
+- The blank "_____" MUST be a natural synonym or exact fit for "${primaryMeaning}".
+- NEVER write the word "${primaryMeaning}" itself; put "_____" in its place.
 - Do NOT write a dictionary definition ("A thing that..." or "Used for...").
 Example for "letter": "I checked the mailbox this morning and found a _____ from my sister."
 Output ONLY that single sentence.`;
