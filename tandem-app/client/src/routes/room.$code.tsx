@@ -259,11 +259,12 @@ function Timer({ deadline, reveal, reading }: { deadline: number; reveal: boolea
   );
 }
 
-function WordFace({ state, meName }: { state: RoomState; meName: string }) {
+function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meName: string }) {
   const w = wordOf(state);
   const { s } = useSettings();
   const reveal = state.phase === "reveal";
-  const showZh = s.dir === "ja2zh";
+  const dir = state.players.find((p) => p.id === meId)?.dir ?? s.dir;
+  const showZh = dir === "ja2zh";
   const fact = personalFact(w, meName, state.round);
   const [sentenceOut, setSentenceOut] = useState<AiResult<string> | null>(null);
   const [mnemonicOut, setMnemonicOut] = useState<AiResult<string> | null>(null);
@@ -278,7 +279,7 @@ function WordFace({ state, meName }: { state: RoomState; meName: string }) {
 
   const handleContext = async () => {
     setAiBusy(true);
-    const targetMeaning = state.options[state.correct] || (showZh ? w.zh : w.ja);
+    const targetMeaning = showZh ? w.zh : w.ja;
     const trapMeaning = showZh ? w.ja : w.zh;
     try {
       const res = await generateContextSentence(
@@ -387,7 +388,7 @@ function WordFace({ state, meName }: { state: RoomState; meName: string }) {
   );
 }
 
-function Stage({ state, meName, children, side }: { state: RoomState; meName: string; children: React.ReactNode; side?: React.ReactNode }) {
+function Stage({ state, meId, meName, children, side }: { state: RoomState; meId: string; meName: string; children: React.ReactNode; side?: React.ReactNode }) {
   const [flipped, setFlipped] = useState(false);
   useEffect(() => { setFlipped(false); const t = setTimeout(() => setFlipped(true), 500); return () => clearTimeout(t); }, [state.round]);
   return (
@@ -397,7 +398,7 @@ function Stage({ state, meName, children, side }: { state: RoomState; meName: st
           <div className="hidden md:block"><Deck round={state.round} /></div>
           <motion.div key={state.round} initial={{ x: -260, y: -40, rotate: -12, opacity: 0 }} animate={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
             transition={{ duration: 0.6, ease: "easeOut" }}>
-            <PageCard flipped={flipped} className="h-[min(360px,62vh)] w-[min(270px,72vw)] md:h-[420px] md:w-[320px]" front={null} back={<WordFace state={state} meName={meName} />} />
+            <PageCard flipped={flipped} className="h-[min(360px,62vh)] w-[min(270px,72vw)] md:h-[420px] md:w-[320px]" front={null} back={<WordFace state={state} meId={meId} meName={meName} />} />
           </motion.div>
           <Timer deadline={state.deadline} reveal={state.phase === "reveal"} reading={!!state.reading} />
         </div>
@@ -415,7 +416,7 @@ function PlayerView({ state, meId, meName, onChoose, onHint }: { state: RoomStat
   const reveal = state.phase === "reveal";
   const gone = used.includes("eliminate") && !reveal ? (state.drop ?? eliminated(state.code, state.round, state.correct)) : [];
   return (
-    <Stage state={state} meName={meName}>
+    <Stage state={state} meId={meId} meName={meName}>
       <div className="mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4">
         {state.options.map((opt, i) => {
           const rot = (i - 1.5) * 6;
@@ -504,7 +505,7 @@ function SpectatorView({ state, meName, onChat }: { state: RoomState; meName: st
   const [msg, setMsg] = useState("");
   const active = state.players.filter((p) => p.role === "player");
   return (
-    <Stage state={state} meName={meName}
+    <Stage state={state} meId="" meName={meName}
       side={
         <aside className="glass flex h-80 w-full flex-col rounded-2xl p-4 lg:h-[calc(100vh-110px)] lg:w-80">
           <h3 className="text-2xl font-bold">Spectator lounge</h3>

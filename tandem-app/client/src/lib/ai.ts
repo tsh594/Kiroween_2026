@@ -105,16 +105,16 @@ export async function generateContextSentence(
   word: string,
   reading: string,
   targetMeaning: string,
-  trapMeaning: string,
+  _trapMeaning: string,
   targetLang: "Japanese" | "Chinese",
   forceCloud = false
 ): Promise<AiResult<string>> {
-  const prompt = `Write ONE short, natural everyday English sentence (under 15 words) that uses the ${targetLang} meaning of "${word}" (${reading}) in context, replacing the missing word with "_____".
+  const prompt = `Write ONE short, natural everyday English sentence (under 15 words) where the missing word "_____" means "${targetMeaning}".
 Rules:
-- Sentence context MUST fit "${targetMeaning}", NOT "${trapMeaning}".
-- Do NOT write a dictionary definition ("A thing that..." or "Used for..."). Write a real conversational sentence.
-- NEVER write "${targetMeaning}" in your output; put "_____" in its place.
-Example for 手紙 (letter): "I checked the mailbox this morning and found a _____ from my sister."
+- The blank "_____" MUST be a natural synonym or exact fit for "${targetMeaning}".
+- NEVER write the word "${targetMeaning}" itself; put "_____" in its place.
+- Do NOT write a dictionary definition ("A thing that..." or "Used for...").
+Example for "letter": "I checked the mailbox this morning and found a _____ from my sister."
 Output ONLY that single sentence.`;
 
   const res = await runHybridPrompt(prompt, forceCloud);
