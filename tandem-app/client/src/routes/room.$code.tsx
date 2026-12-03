@@ -334,6 +334,9 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
         <div className="flex flex-1 flex-col items-center justify-center">
           <span className="max-w-full font-['Noto_Serif_JP'] font-semibold [overflow-wrap:anywhere]" style={{ fontSize: "clamp(2.5rem, 7vw, 4.5rem)" }}>{showZh ? w.zhForm : w.form}</span>
           {dir !== "en" && <span className="mt-2 text-sm opacity-70">{showZh ? w.pinyin : w.reading}</span>}
+          {dir === "en" && w.zhForm !== w.form && (
+            <span className="mt-2 text-sm opacity-80">In Chinese it is written <b className="font-['Noto_Serif_JP'] text-lg">{w.zhForm}</b></span>
+          )}
           <span dir="ltr" className="mt-4 px-2 font-display text-lg italic md:text-xl">What does it mean in {showZh ? "Chinese" : "Japanese"}?</span>
         </div>
       )}
