@@ -66,7 +66,7 @@ function RoomPage() {
   const seat = useSeat(code, s.name);
   const name = seat.name || "Guest";
   const me = useMemo(() => ({ id: seat.id, name, dir: s.dir, role: "player" as const, score: 0, choice: null }), [name, seat.id, s.dir]);
-  const { state, start, next, hostDone, choose, sendChat, takeHint } = useRoom(code, me);
+  const { state, start, next, hostDone, choose, sendChat, takeHint, pickLang } = useRoom(code, me);
   const meP = state.players.find((p) => p.id === me.id);
   const isSpectator = meP?.role === "spectator";
   useHostVoice(state, me.id, name, hostDone);
@@ -102,7 +102,7 @@ function RoomPage() {
         {(state.phase === "question" || state.phase === "reveal") &&
           (isSpectator
             ? <SpectatorView state={state} meName={name} onChat={sendChat} />
-            : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} />)}
+            : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} onPickLang={pickLang} />)}
         {state.phase === "reveal" && <NextBar state={state} meId={me.id} onNext={next} />}
         {state.phase !== "final" && !isSpectator && <PlayerChat chat={state.chat} onSend={sendChat} />}
         {state.phase === "final" && <Final state={state} meId={me.id} />}
@@ -178,7 +178,7 @@ function CineLayer({ state, meId }: { state: RoomState; meId: string }) {
   const meP = state.players.find((p) => p.id === meId);
   const tension = state.phase === "question" && !!state.deadline && left > 0 && left <= 5;
   const reveal = state.phase === "reveal";
-  const good = reveal && meP?.role === "player" ? meP.choice === (meP.dir === "ja2zh" ? (state.zh?.correct ?? -1) : state.correct) : null;
+  const good = reveal && meP?.role === "player" ? meP.choice === (state.view === "zh" ? (state.zh?.correct ?? -1) : state.correct) : null;
   return (
     <>
       <Cinematic tension={tension} />
@@ -263,7 +263,7 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
   const { s } = useSettings();
   const reveal = state.phase === "reveal";
   const dir = state.players.find((p) => p.id === meId)?.dir ?? s.dir;
-  const showZh = dir === "ja2zh";
+  const showZh = (state.view ?? (dir === "ja2zh" ? "zh" : "ja")) === "zh";
   const fact = personalFact(w, meName, state.round);
   const [sentenceOut, setSentenceOut] = useState<AiResult<string> | null>(null);
   const [mnemonicOut, setMnemonicOut] = useState<AiResult<string> | null>(null);
@@ -335,7 +335,7 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
           <span className="max-w-full font-['Noto_Serif_JP'] font-semibold [overflow-wrap:anywhere]" style={{ fontSize: "clamp(2.5rem, 7vw, 4.5rem)" }}>{showZh ? w.zhForm : w.form}</span>
           {dir !== "en" && <span className="mt-2 text-sm opacity-70">{showZh ? w.pinyin : w.reading}</span>}
           {dir === "en" && w.zhForm !== w.form && (
-            <span className="mt-2 text-sm opacity-80">In Chinese it is written <b className="font-['Noto_Serif_JP'] text-lg">{w.zhForm}</b></span>
+            <span className="mt-2 text-sm opacity-80">In {showZh ? "Japanese" : "Chinese"} it is written <b className="font-['Noto_Serif_JP'] text-lg">{showZh ? w.form : w.zhForm}</b></span>
           )}
           <span dir="ltr" className="mt-4 px-2 font-display text-lg italic md:text-xl">What does it mean in {showZh ? "Chinese" : "Japanese"}?</span>
         </div>
@@ -413,7 +413,7 @@ function Stage({ state, meId, meName, children, side }: { state: RoomState; meId
   );
 }
 
-function PlayerView({ state, meId, meName, onChoose, onHint }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void }) {
+function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void; onPickLang: (l: "ja" | "zh") => void }) {
   const meP = state.players.find((p) => p.id === meId);
   const mine = meP?.choice ?? null;
   const used = meP?.hints ?? [];
@@ -421,6 +421,16 @@ function PlayerView({ state, meId, meName, onChoose, onHint }: { state: RoomStat
   const gone = used.includes("eliminate") && !reveal ? (state.drop ?? eliminated(state.code, state.round, state.correct)) : [];
   return (
     <Stage state={state} meId={meId} meName={meName}>
+      {meP?.dir === "en" && !reveal && (
+        <div role="group" aria-label="Which language do you want to guess?" className="mx-auto mt-6 flex justify-center gap-2">
+          {(["ja", "zh"] as const).map((l) => (
+            <button key={l} type="button" aria-pressed={state.view === l} disabled={mine !== null} onClick={() => onPickLang(l)}
+              className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition disabled:cursor-not-allowed ${state.view === l ? "border-primary bg-primary/20 text-primary" : "border-input hover:bg-secondary disabled:opacity-40"}`}>
+              {l === "ja" ? "Guess the Japanese meaning" : "Guess the Chinese meaning"}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4">
         {state.options.map((opt, i) => {
           const rot = (i - 1.5) * 6;

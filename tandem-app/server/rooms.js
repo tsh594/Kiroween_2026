@@ -8,8 +8,8 @@ import { APPROVE_AT } from './api.js';
 const ROUND_MS = 20000, READ_CAP_MS = 12000, TOTAL = 10, LEAD_MS = 1500; // TOTAL must match TOTAL_ROUNDS in src/lib/room.ts
 const DIRS = ['zh2ja', 'ja2zh', 'en'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-// Japanese speakers guessing Chinese are scored against the Chinese meaning.
-const rightFor = (r, p) => (p.dir === 'ja2zh' ? r.content?.zh.correct : r.correct);
+// Japanese speakers guessing Chinese are scored against the Chinese meaning. "Know neither" players choose a language on each card (p.lang).
+const rightFor = (r, p) => (p.dir === 'ja2zh' || (p.dir === 'en' && p.lang === 'zh') ? r.content?.zh.correct : r.correct);
 
 export function attachRooms(app, server, origin, db) {
   // Faster heartbeat: a dropped connection (phone sleeps, Wi-Fi lost) is noticed in ~15s instead of ~45s.
@@ -81,7 +81,7 @@ export function attachRooms(app, server, origin, db) {
     // The clock waits for the hosts to finish reading (at most READ_CAP_MS).
     Object.assign(r, { round, phase: 'question', content, correct: content.correct, deadline: 0, reading: true, done: new Set() });
     for (const p of r.players.values()) {
-      p.choice = null; p.hints = [];
+      p.choice = null; p.hints = []; p.lang = null;
       if (p.role === 'spectator') {
         p.role = 'player';
         const s = io.sockets.sockets.get(p.socketId);
@@ -214,10 +214,11 @@ export function attachRooms(app, server, origin, db) {
     };
     socket.on('room:leave', leave);
     socket.on('disconnect', leave);
-    socket.on('answer:select', ({ code, choice }) => {
+    socket.on('answer:select', ({ code, choice, lang }) => {
       const r = rooms.get(code); const p = r?.players.get(socket.data.playerId);
       if (!r || !p || r.phase !== 'question' || p.role !== 'player' || p.choice !== null) return;
       p.choice = Math.max(0, Math.min(3, Number(choice) | 0));
+      if (p.dir === 'en') p.lang = lang === 'zh' ? 'zh' : 'ja'; // which language this player guessed on this card
       db.query('INSERT INTO round_answers(room_code,round,player_key,choice,correct,hints_used) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', [code, r.round, p.id, p.choice, p.choice === rightFor(r, p), p.hints]).catch(() => {});
       broadcast(r);
       if (everyoneAnswered(r)) { clearTimeout(r.timer); endRound(r); }

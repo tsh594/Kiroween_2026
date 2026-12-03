@@ -13,7 +13,7 @@ export const REVEAL_SECONDS = 4;
 export const TOTAL_ROUNDS = 10;
 
 export type Role = "player" | "spectator";
-export type Player = { id: string; name: string; dir?: Direction; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; online?: boolean; signedIn?: boolean };
+export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; online?: boolean; signedIn?: boolean };
 export type Chat = { id: string; name: string; text: string; channel?: "players" | "spectators" };
 export type Phase = "connecting" | "missing" | "waiting" | "question" | "reveal" | "final";
 export type RoomState = {
@@ -34,6 +34,8 @@ export type RoomState = {
   drop?: number[] | undefined;
   /** Chinese-meaning option set (Japanese speakers guessing Chinese). */
   zh?: OptionSet | undefined;
+  /** Which language this player is guessing on the current card ("know neither" players pick one per card). */
+  view?: "ja" | "zh" | undefined;
   /** Words dealt this game, for the similarity meter. */
   seen?: Word[] | undefined;
   /** Words this player got wrong (or ran out of time on) this game. */
@@ -109,7 +111,8 @@ export function useRoom(code: string, me: Player) {
         let missed = prev.missed;
         const mine = st.players.find((p) => p.id === me.id);
         if (st.phase === "reveal" && content && mine?.role === "player" && !(missed ?? []).some((w) => w.id === content.word.id)) {
-          const right = (mine.dir ?? me.dir) === "ja2zh" ? correctZh : st.correct;
+          const dir = mine.dir ?? me.dir;
+          const right = dir === "ja2zh" || (dir === "en" && mine.lang === "zh") ? correctZh : st.correct;
           if (mine.choice !== right) missed = [...(missed ?? []), content.word];
         }
         return { ...prev, ...rest, seen, missed, word: content?.word, options: content?.options ?? [], drop: content?.drop, zh: content ? { ...content.zh, correct: correctZh ?? -1 } : undefined };
@@ -130,14 +133,23 @@ export function useRoom(code: string, me: Player) {
     };
   }, [code, me.id]);
 
-  // Show this player the choices for their own direction.
-  const set = state.zh ? setFor({ options: state.options, correct: state.correct, drop: state.drop ?? [], zh: state.zh }, me.dir ?? "zh2ja") : null;
+  // "Know neither" players choose the language to guess on each card (back to Japanese on the next card).
+  const [pickLang, setPickLang] = useState<"ja" | "zh">("ja");
+  useEffect(() => { setPickLang("ja"); }, [state.round]);
+  const mineP = state.players.find((p) => p.id === me.id);
+  const dir = me.dir ?? "zh2ja";
+  const view: "ja" | "zh" = dir === "ja2zh" ? "zh" : dir === "en" ? (mineP?.lang ?? pickLang) : "ja";
+
+  // Show this player the choices for the language they are guessing.
+  const set = state.zh ? setFor({ options: state.options, correct: state.correct, drop: state.drop ?? [], zh: state.zh }, view === "zh" ? "ja2zh" : "zh2ja") : null;
   return {
-    state: set ? { ...state, options: set.options, correct: set.correct, drop: set.drop } : state,
+    view,
+    pickLang: setPickLang,
+    state: set ? { ...state, view, options: set.options, correct: set.correct, drop: set.drop } : { ...state, view },
     start: () => sock.current?.emit("round:start", { code }),
     next: () => sock.current?.emit("round:next", { code }),
     hostDone: (round: number) => sock.current?.emit("host:done", { code, round }),
-    choose: (i: number) => sock.current?.emit("answer:select", { code, choice: i }),
+    choose: (i: number) => sock.current?.emit("answer:select", { code, choice: i, lang: view }),
     sendChat: (text: string) => sock.current?.emit("chat:send", { code, text }),
     takeHint: (kind: HintKind) => sock.current?.emit("hint:use", { code, kind }),
   };
