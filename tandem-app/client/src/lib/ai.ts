@@ -162,6 +162,8 @@ const DISCOVERY_TOPICS = [
 
 type EnrichedWord = {
   form: string;
+  /** Simplified Chinese spelling (same as form when identical). */
+  zh_form?: string;
   reading: string;
   pinyin: string;
   meaning_ja: string;
@@ -199,6 +201,7 @@ export async function verifyAndEnrichWord(
 Return ONLY valid JSON:
 {
   "form": "${trimmed}",
+  "zh_form": "the simplified Chinese spelling of this word (hanzi only, e.g. 汽车; repeat the word if it is spelled the same)",
   "reading": "single clean Japanese romaji reading (letters/spaces/hyphens only, no parentheses)",
   "pinyin": "Mandarin pinyin with tone marks",
   "meaning_ja": "ENGLISH ONLY (2-40 chars, NO Japanese/Chinese characters)",
@@ -218,7 +221,7 @@ Return ONLY valid JSON:
   const skipNote = extraExclude.length ? ` Exclude: ${extraExclude.slice(-6).join(", ")}.` : "";
   const prompt = `List 5 lesser-known 2-character Japanese-Chinese ${RELATION_RULES[desiredRelation]} related to "${topic}".${skipNote}
 Return ONLY a valid JSON array of 5 objects with exact keys:
-[{"form":"...","reading":"clean romaji without parentheses","pinyin":"...","meaning_ja":"ENGLISH ONLY (2-40 chars, NO Japanese/Chinese characters)","meaning_zh":"ENGLISH ONLY (2-40 chars, NO Japanese/Chinese characters)","relation":"${desiredRelation}","note":"..."}]`;
+[{"form":"...","zh_form":"simplified Chinese hanzi spelling (repeat the word if identical)","reading":"clean romaji without parentheses","pinyin":"...","meaning_ja":"ENGLISH ONLY (2-40 chars, NO Japanese/Chinese characters)","meaning_zh":"ENGLISH ONLY (2-40 chars, NO Japanese/Chinese characters)","relation":"${desiredRelation}","note":"..."}]`;
 
   const res = await cloudModel.generateContent(prompt);
   const match = res.response.text().match(/\[[\s\S]*\]/);

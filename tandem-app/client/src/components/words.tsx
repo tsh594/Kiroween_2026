@@ -99,6 +99,7 @@ export function WordForm({ initial, submitLabel, onSubmit, onCancel }: {
       if (data.form) triedForms.current.push(data.form);
       up({
         form: data.form,
+        zh_form: /^\p{Script=Han}{1,8}$/u.test(String(data.zh_form ?? "")) && data.zh_form !== data.form ? String(data.zh_form) : "",
         reading: data.reading,
         pinyin: data.pinyin,
         meaning_ja: data.meaning_ja,
