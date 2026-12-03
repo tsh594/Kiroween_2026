@@ -2,7 +2,7 @@
 
 Designed and developed by: **Parth Patel**, **Tasneem Shabana**, and **George Liu**
 
-🔗 **Live Deployed App:** https://tandem-hybrid-ai.onrender.com
+🔗 **Live Deployed App:** https://tandem-kiroween.onrender.com
 📦 **GitHub Repository:** https://github.com/tsh594/Kiroween_2026
 
 > **Note:** Hosted on Render's free tier, which sleeps after inactivity. If the server wakes up slowly on your first visit, wait 30–60 seconds and refresh.
