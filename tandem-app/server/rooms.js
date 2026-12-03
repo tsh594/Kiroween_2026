@@ -1,6 +1,6 @@
 // Live rooms for Tandem. Rooms run in memory while a game is on; rooms, answers, chat, scores and trap words are saved to Postgres.
 import { Server } from 'socket.io';
-import { HINT_COST, pointsFor, createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, everyoneAnswered, featuredRounds, practiceDeck, MASTER_AFTER } from './room-logic.js';
+import { HINT_COST, pointsFor, createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, everyoneAnswered, featuredRounds, practiceDeck, MASTER_AFTER, rightFor } from './room-logic.js';
 import { WORDS, dealRound, dealWord, fromRow } from './content.js';
 import { optionalAuth, verifyToken } from './auth.js';
 import { APPROVE_AT } from './api.js';
@@ -8,8 +8,6 @@ import { APPROVE_AT } from './api.js';
 const ROUND_MS = 20000, READ_CAP_MS = 12000, TOTAL = 10, LEAD_MS = 1500; // TOTAL must match TOTAL_ROUNDS in src/lib/room.ts
 const DIRS = ['zh2ja', 'ja2zh', 'en'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-// Japanese speakers guessing Chinese are scored against the Chinese meaning. "Know neither" players choose a language on each card (p.lang).
-const rightFor = (r, p) => (p.dir === 'ja2zh' || (p.dir === 'en' && p.lang === 'zh') ? r.content?.zh.correct : r.correct);
 
 export function attachRooms(app, server, origin, db) {
   // Faster heartbeat: a dropped connection (phone sleeps, Wi-Fi lost) is noticed in ~15s instead of ~45s.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 // @ts-expect-error plain JS server module
-import { createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead } from "../../../server/room-logic.js";
+import { createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, rightFor } from "../../../server/room-logic.js";
 
 describe("live rooms", () => {
   it("only the room creator can start the game", () => {
@@ -32,5 +32,23 @@ describe("live rooms", () => {
     expect(allRead(r)).toBe(false);
     r.done.add("b");
     expect(allRead(r)).toBe(true);
+  });
+
+  it("scores each player against the language they are guessing", () => {
+    // Japanese meaning is option 1, Chinese meaning is option 3 for this card.
+    const r = { correct: 1, content: { zh: { correct: 3 } } };
+    expect(rightFor(r, { dir: "zh2ja" })).toBe(1);
+    expect(rightFor(r, { dir: "ja2zh" })).toBe(3);
+  });
+  it("know-neither players are scored in whichever language they chose on that card", () => {
+    const r = { correct: 1, content: { zh: { correct: 3 } } };
+    expect(rightFor(r, { dir: "en", lang: "ja" })).toBe(1);
+    expect(rightFor(r, { dir: "en", lang: "zh" })).toBe(3);
+    expect(rightFor(r, { dir: "en", lang: null })).toBe(1); // no pick yet: Japanese by default
+  });
+  it("a language pick never changes how the other directions are scored", () => {
+    const r = { correct: 0, content: { zh: { correct: 2 } } };
+    expect(rightFor(r, { dir: "zh2ja", lang: "zh" })).toBe(0);
+    expect(rightFor(r, { dir: "ja2zh", lang: "ja" })).toBe(2);
   });
 });

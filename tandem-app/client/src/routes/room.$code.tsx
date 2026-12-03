@@ -118,6 +118,17 @@ function useHostVoice(state: RoomState, meId: string, name: string, hostDone: (r
   const meP = state.players.find((p) => p.id === meId);
   const prevRole = useRef<string | undefined>(undefined);
   const warned = useRef<string>("");
+  const spokenView = useRef<{ round: number; view: string }>({ round: 0, view: "" });
+
+  // A "know neither" player who switches language before answering hears the question again in the new language.
+  useEffect(() => {
+    if (state.phase !== "question" || meP?.role !== "player" || meP.dir !== "en" || meP.choice !== null || state.options.length !== 4) return;
+    const v = state.view ?? "ja";
+    if (spokenView.current.round !== state.round || spokenView.current.view === v) return;
+    spokenView.current = { round: state.round, view: v };
+    const w = wordOf(state);
+    say(L.question(v === "zh" ? w.zhForm : w.form, state.options));
+  }, [state.view]);
 
   useEffect(() => {
     if (!meP) return;
@@ -131,7 +142,8 @@ function useHostVoice(state: RoomState, meId: string, name: string, hostDone: (r
       const w = wordOf(state);
       const round = state.round;
       // The countdown only starts once this host has finished reading (the server caps the wait).
-      say(`${L.round(round)} ${L.question(s.dir === "ja2zh" ? w.zhForm : w.form, state.options)}`).finally(() => hostDone(round));
+      spokenView.current = { round, view: state.view ?? "ja" };
+      say(`${L.round(round)} ${L.question(state.view === "zh" ? w.zhForm : w.form, state.options)}`).finally(() => hostDone(round));
     } else if (state.phase === "question") {
       hostDone(state.round);
     }

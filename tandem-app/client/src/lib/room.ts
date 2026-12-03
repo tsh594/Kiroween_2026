@@ -134,8 +134,8 @@ export function useRoom(code: string, me: Player) {
   }, [code, me.id]);
 
   // "Know neither" players choose the language to guess on each card (back to Japanese on the next card).
-  const [pickLang, setPickLang] = useState<"ja" | "zh">("ja");
-  useEffect(() => { setPickLang("ja"); }, [state.round]);
+  const [pick, setPick] = useState<{ round: number; lang: "ja" | "zh" }>({ round: 0, lang: "ja" });
+  const pickLang: "ja" | "zh" = pick.round === state.round ? pick.lang : "ja";
   const mineP = state.players.find((p) => p.id === me.id);
   const dir = me.dir ?? "zh2ja";
   const view: "ja" | "zh" = dir === "ja2zh" ? "zh" : dir === "en" ? (mineP?.lang ?? pickLang) : "ja";
@@ -144,7 +144,7 @@ export function useRoom(code: string, me: Player) {
   const set = state.zh ? setFor({ options: state.options, correct: state.correct, drop: state.drop ?? [], zh: state.zh }, view === "zh" ? "ja2zh" : "zh2ja") : null;
   return {
     view,
-    pickLang: setPickLang,
+    pickLang: (lang: "ja" | "zh") => setPick({ round: state.round, lang }),
     state: set ? { ...state, view, options: set.options, correct: set.correct, drop: set.drop } : { ...state, view },
     start: () => sock.current?.emit("round:start", { code }),
     next: () => sock.current?.emit("round:next", { code }),
