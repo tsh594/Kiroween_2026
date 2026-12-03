@@ -31,7 +31,7 @@ export function HowToPlay({ compact = false }: { compact?: boolean }) {
 
       <Step n={4} title="Use clues if you're stuck">
         A right answer is worth <b>{BASE_POINTS} points</b>. Each clue lowers what it's worth:
-        <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {HINT_ORDER.map((k) => (
             <li key={k} className="rounded-xl border border-border bg-secondary/40 p-3">
               <span className="text-lg">{HINT_LABEL[k].icon}</span> <b>{HINT_LABEL[k].title}</b> <span className="text-muted-foreground">−{HINT_COST[k]}</span>

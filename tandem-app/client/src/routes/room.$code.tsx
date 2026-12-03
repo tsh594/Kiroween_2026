@@ -471,7 +471,7 @@ function CluesTray({ state, used, locked, onHint }: { state: RoomState; used: Hi
         <h3 className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Clues</h3>
         <span className="text-sm">Worth <b className="text-primary">{pointsFor(used)}</b> if correct</span>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="mx-auto grid max-w-md grid-cols-2 gap-2">
         {HINT_ORDER.map((k) => {
           const on = used.includes(k);
           return (
