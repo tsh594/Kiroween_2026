@@ -291,8 +291,9 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
         s.forceCloud
       );
       setSentenceOut(res);
-    } catch {
-      toast.error("AI sentence unavailable right now.");
+    } catch (err) {
+      console.error("AI sentence failed:", err);
+      toast.error(`AI sentence unavailable right now. (${String((err as Error)?.message ?? err).slice(0, 160)})`);
     } finally { setAiBusy(false); }
   };
 
@@ -301,8 +302,9 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
     try {
       const res = await generateLanguageMnemonic(w.form, w.reading, w.pinyin, w.ja, w.zh, w.relation, fact, s.forceCloud);
       setMnemonicOut(res);
-    } catch {
-      toast.error("AI memory trick unavailable right now.");
+    } catch (err) {
+      console.error("AI memory trick failed:", err);
+      toast.error(`AI memory trick unavailable right now. (${String((err as Error)?.message ?? err).slice(0, 160)})`);
     } finally { setAiBusy(false); }
   };
 
