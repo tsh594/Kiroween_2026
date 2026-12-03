@@ -34,13 +34,13 @@ describe("mixed-language reading", () => {
 
 import { HINT_COST, eliminated, pointsFor } from "@/lib/hints";
 describe("clues", () => {
-  it("costs 20 / 30 / 50, category the most", () => {
-    expect(HINT_COST).toEqual({ eliminate: 20, example: 30, category: 50 });
+  it("costs 20 / 50, category the most", () => {
+    expect(HINT_COST).toEqual({ eliminate: 20, category: 50 });
   });
   it("lowers points and never goes below 0", () => {
     expect(pointsFor([])).toBe(100);
     expect(pointsFor(["category"])).toBe(50);
-    expect(pointsFor(["eliminate", "example", "category"])).toBe(0);
+    expect(pointsFor(["eliminate", "category"])).toBe(30);
   });
   it("eliminate removes exactly two wrong cards, never the right one", () => {
     for (let r = 1; r < 30; r++) for (let c = 0; c < 4; c++) {

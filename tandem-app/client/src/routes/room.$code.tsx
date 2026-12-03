@@ -156,7 +156,6 @@ function useHostVoice(state: RoomState, meId: string, name: string, hostDone: (r
     spokenHints.current = key;
     const w = wordOf(state);
     if (last === "eliminate") say(L.hintEliminate);
-    if (last === "example") say(`${L.hintExample} ${w.example}`);
     if (last === "category") say(L.hintCategory(w.category));
   }, [usedKey, state.round]);
 
@@ -486,12 +485,6 @@ function CluesTray({ state, used, locked, onHint }: { state: RoomState; used: Hi
         })}
       </div>
       <AnimatePresence>
-        {used.includes("example") && (
-          <motion.p key="ex" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-lg bg-secondary/50 p-3 text-center">
-            <span className="mr-2 text-xs uppercase tracking-widest text-muted-foreground">Reading</span>
-            <span className="font-['Noto_Serif_JP'] text-xl">{w.example}</span>
-          </motion.p>
-        )}
         {used.includes("category") && (
           <motion.p key="cat" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-lg bg-secondary/50 p-3 text-center">
             <span className="mr-2 text-xs uppercase tracking-widest text-muted-foreground">Category</span>

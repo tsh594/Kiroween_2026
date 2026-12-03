@@ -5,7 +5,7 @@ export type Word = {
   id: number;
   /** Characters as shown on the card. */
   form: string;
-  /** Chinese form (the pool uses one shared form). */
+  /** Chinese form (simplified hanzi shown to Japanese-direction players). */
   zhForm: string;
   /** Japanese reading (romaji). */
   reading: string;
@@ -18,8 +18,6 @@ export type Word = {
   kind?: "falseFriend";
   /** Category clue: how the two languages relate. */
   category: string;
-  /** Reading clue: how it's pronounced in both languages. */
-  example: string;
   facts: string[];
   /** GitHub username of the player who added a community word. */
   by?: string;
@@ -46,9 +44,8 @@ export function toWord(p: PoolWord): Word {
   const { ja, zh } = splitMeaning(p.meaning_en);
   const relation = REL[p.relation];
   return {
-    id: p.id, form: p.kanji, zhForm: p.kanji, reading: p.jp_reading, pinyin: p.zh_pinyin, ja, zh, relation,
+    id: p.id, form: p.kanji, zhForm: p.zh_form || p.kanji, reading: p.jp_reading, pinyin: p.zh_pinyin, ja, zh, relation,
     category: CATEGORY[relation],
-    example: `Japanese: ${p.jp_reading} · Chinese: ${p.zh_pinyin}`,
     facts: [p.fun_fact],
   };
 }
@@ -70,7 +67,6 @@ export function fromRow(r: WordRow): Word {
   return {
     id: r.id, form: r.form, zhForm: r.zh_form || r.form, reading: r.reading, pinyin: r.pinyin,
     ja: r.meaning_ja, zh: r.meaning_zh, relation: r.relation, category: CATEGORY[r.relation],
-    example: `Japanese: ${r.reading} · Chinese: ${r.pinyin}`,
     facts: [r.note || `${r.form} was added to the table by the Tandem community.`],
   };
 }
