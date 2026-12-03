@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "Regenerate Server Content",
+  "description": "server/content.js is generated from client word logic. Reminds the agent to regenerate it when the source files change.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "tandem-app/client/src/lib/content.ts",
+      "tandem-app/client/src/lib/words.ts",
+      "tandem-app/client/src/data/wordPool.js"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A source of the generated tandem-app/server/content.js changed. Run `npm run build:server-content` in tandem-app/client (needs bun) and never hand-edit server/content.js."
+  }
+}
