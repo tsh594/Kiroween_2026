@@ -1,0 +1,114 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Add fast-check to tandem-app/client devDependencies": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345729274
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345731141
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345754966
+      }
+    ],
+    "2.1 Set up file structure and imports": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345729347
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345756239
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345773477
+      }
+    ],
+    "2.2 Implement rightFor properties (P1–P4) in a `describe('rightFor')` block": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345729405
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345774885
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796346313375
+      }
+    ],
+    "2.3 Implement pointsFor properties (P5–P7) in a `describe('pointsFor')` block": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345729455
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345776229
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796346314892
+      }
+    ],
+    "2.4 Implement correctFor properties (P8–P9) in a `describe('correctFor')` block": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345729534
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345777437
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796346316653
+      }
+    ],
+    "3. Checkpoint — Verify all tests pass": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796345729584
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796346318654
+      },
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796346334518
+      }
+    ],
+    "2. Create the property-based test file": [
+      {
+        "executionId": "97a4d2ac-0c0e-4e51-a4b5-1623dbf7ef1c",
+        "chatSessionId": "sess_6770d476-bd5a-4ae1-935d-fcbd06aa7be8",
+        "timestamp": 1796346316706
+      }
+    ]
+  }
+}

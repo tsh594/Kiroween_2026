@@ -223,7 +223,7 @@ export function attachRooms(app, server, origin, db) {
     });
     socket.on('hint:use', ({ code, kind }) => {
       const r = rooms.get(code); const p = r?.players.get(socket.data.playerId);
-      if (!r || !p || r.phase !== 'question' || p.role !== 'player' || p.choice !== null || !(kind in HINT_COST) || p.hints.includes(kind)) return;
+      if (!r || !p || r.phase !== 'question' || p.role !== 'player' || p.choice !== null || !Object.hasOwn(HINT_COST, kind) || p.hints.includes(kind)) return;
       p.hints.push(kind); p.hintsTotal = (p.hintsTotal ?? 0) + 1;
       broadcast(r);
     });

@@ -1,6 +1,6 @@
 // Pure room rules (no network code) so they can be tested.
 export const HINT_COST = { eliminate: 20, category: 50 }; // must match src/lib/hints.ts
-export const pointsFor = (used = []) => Math.max(0, 100 - [...new Set(used)].reduce((s, k) => s + (HINT_COST[k] ?? 0), 0));
+export const pointsFor = (used = []) => Math.max(0, 100 - [...new Set(used)].reduce((s, k) => s + (Object.hasOwn(HINT_COST, k) ? HINT_COST[k] : 0), 0));
 // Must match hash() in src/lib/words.ts and buildRound() in src/lib/room.ts.
 export function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return Math.abs(h); }
 export const correctFor = (code, round, seed) => hash(`${seed}-${code}-${round}-c`) % 4;
