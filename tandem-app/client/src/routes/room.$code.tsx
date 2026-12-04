@@ -207,6 +207,7 @@ function useSecondsLeft(deadline: number) {
 
 function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: string) => void }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => { if (window.innerWidth < 768) setOpen(false); }, []); // on phones the open chat covers the card and answers
   const [msg, setMsg] = useState("");
   const list = chat.filter((c) => c.channel !== "spectators");
   const end = useRef<HTMLDivElement>(null);
