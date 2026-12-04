@@ -13,14 +13,14 @@ import { PageCard } from "@/components/PageCard";
 import { Deck } from "@/components/Deck";
 import { LINES, speak } from "@/lib/host";
 import { useSettings } from "@/lib/settings";
-import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, type Player, type RoomState } from "@/lib/room";
+import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, type Ink, type Player, type RoomState } from "@/lib/room";
 import type { Word } from "@/lib/words";
 import { playCorrect, playSwoosh, playTick, playWrong, setSfxMuted } from "@/utils/soundEffects.js";
 import { RELATION_LABEL, personalFact } from "@/lib/words";
 import { similarity, similaritySentence, type Direction } from "@/lib/content";
 import { SiteNav } from "@/components/PageShell";
 import { MASTER_AFTER } from "@/lib/api";
-import { HINT_COST, HINT_LABEL, HINT_ORDER, eliminated, pointsFor, streakBonus, type HintKind } from "@/lib/hints";
+import { HINT_COST, HINT_LABEL, HINT_ORDER, ITEM_COST, eliminated, pointsFor, streakBonus, type HintKind } from "@/lib/hints";
 import { generateContextSentence, generateLanguageMnemonic, type AiResult } from "@/lib/ai";
 import table from "@/assets/table-felt.jpg";
 
@@ -66,7 +66,7 @@ function RoomPage() {
   const seat = useSeat(code, s.name);
   const name = seat.name || "Guest";
   const me = useMemo(() => ({ id: seat.id, name, dir: s.dir, role: "player" as const, score: 0, choice: null }), [name, seat.id, s.dir]);
-  const { state, start, next, hostDone, choose, sendChat, takeHint, pickLang } = useRoom(code, me);
+  const { state, start, next, hostDone, choose, sendChat, takeHint, pickLang, ink, throwBomb, buyShield } = useRoom(code, me);
   const meP = state.players.find((p) => p.id === me.id);
   const isSpectator = meP?.role === "spectator";
   useHostVoice(state, me.id, name, hostDone);
@@ -102,7 +102,7 @@ function RoomPage() {
         {(state.phase === "question" || state.phase === "reveal") &&
           (isSpectator
             ? <SpectatorView state={state} meName={name} onChat={sendChat} />
-            : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} onPickLang={pickLang} />)}
+            : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} onPickLang={pickLang} ink={ink} onBomb={throwBomb} onShield={buyShield} />)}
         {state.phase === "reveal" && <NextBar state={state} meId={me.id} onNext={next} />}
         {state.phase !== "final" && !isSpectator && <PlayerChat chat={state.chat} onSend={sendChat} />}
         {state.phase === "final" && <Final state={state} meId={me.id} />}
@@ -428,7 +428,7 @@ function Stage({ state, meId, meName, children, side, aiRound = 0 }: { state: Ro
   );
 }
 
-function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void; onPickLang: (l: "ja" | "zh") => void }) {
+function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang, ink, onBomb, onShield }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void; onPickLang: (l: "ja" | "zh") => void; ink: Ink; onBomb: (targetId: string) => void; onShield: () => void }) {
   const meP = state.players.find((p) => p.id === meId);
   const mine = meP?.choice ?? null;
   // The AI Hint starts on this device at once (so Gemini Nano works offline); the charge goes to the server
@@ -451,7 +451,8 @@ function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang }: { sta
           ))}
         </div>
       )}
-      <div className="mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4">
+      <div className="relative mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4">
+        <AnimatePresence>{ink && !reveal && <InkSplat key={ink.key} ink={ink} />}</AnimatePresence>
         {state.options.map((opt, i) => {
           const rot = (i - 1.5) * 6;
           const isRight = reveal && i === state.correct;
@@ -471,6 +472,7 @@ function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang }: { sta
         })}
       </div>
       {!reveal && <CluesTray state={state} used={used} locked={mine !== null} onHint={hint} streak={meP?.streak ?? 0} />}
+      {!reveal && meP?.role === "player" && <ItemsTray state={state} me={meP} onBomb={onBomb} onShield={onShield} />}
       {reveal && meP && <RoundResult me={meP} />}
       {reveal && <Standings state={state} meId={meId} />}
     </Stage>
@@ -517,6 +519,72 @@ function RoundResult({ me }: { me: Player }) {
   );
 }
 
+/** Ink from a bomb: blobs over your answer cards for a few seconds, and who threw it. Clicks still go through. */
+function InkSplat({ ink }: { ink: NonNullable<Ink> }) {
+  const blobs = [[18, 30, 34], [42, 55, 40], [70, 28, 36], [86, 62, 30], [30, 75, 28], [58, 12, 24]] as const;
+  const shapes = ["63% 37% 54% 46% / 55% 48% 52% 45%", "40% 60% 70% 30% / 40% 50% 60% 50%", "55% 45% 35% 65% / 60% 35% 65% 40%"];
+  const drops = [[25, 8], [50, 6], [64, 9], [78, 7], [12, 6], [92, 5], [36, 5]] as const;
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.6 } }}
+      className="pointer-events-none absolute inset-0 z-20" aria-live="assertive">
+      {blobs.map(([x, y, s], i) => (
+        <motion.span key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: i * 0.05, type: "spring", stiffness: 300, damping: 12 }}
+          className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${s}%`, aspectRatio: "1", translate: "-50% -50%", rotate: `${i * 47}deg`,
+            borderRadius: shapes[i % shapes.length], background: "radial-gradient(circle at 38% 32%, #1c1a24 0%, #07060b 55%, #020204 100%)",
+            boxShadow: "inset -6px -8px 14px rgba(255,255,255,0.06)" }} />
+      ))}
+      {drops.map(([x, s], i) => (
+        <motion.span key={`d${i}`} initial={{ scale: 0, y: 0 }} animate={{ scale: 1, y: [0, 14] }} transition={{ delay: 0.25 + i * 0.04, duration: 0.5 }}
+          className="absolute rounded-full bg-[#07060b]" style={{ left: `${x}%`, top: `${20 + ((i * 37) % 60)}%`, width: `${s}%`, aspectRatio: "1" }} />
+      ))}
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-black/80 px-4 py-2 text-sm font-bold text-white shadow-lg md:text-base">
+        {ink.bounced ? `🛡 ${ink.by}'s shield bounced your bomb back!` : `💣 ${ink.by} inked you!`}
+      </span>
+    </motion.div>
+  );
+}
+
+/** Items you buy with your own points: an ink bomb for another player, or a shield that bounces one back. */
+function ItemsTray({ state, me, onBomb, onShield }: { state: RoomState; me: Player; onBomb: (id: string) => void; onShield: () => void }) {
+  const [aiming, setAiming] = useState(false);
+  const rivals = state.players.filter((p) => p.role === "player" && p.id !== me.id && p.online !== false);
+  if (!rivals.length) return null;
+  const targets = rivals.filter((p) => p.choice === null);
+  const thrown = me.bombRound === state.round;
+  const bombOff = !!state.reading || thrown || me.score < ITEM_COST.bomb || !targets.length;
+  const why = state.reading ? "after the clock starts" : thrown ? "one per card" : me.score < ITEM_COST.bomb ? `needs ${ITEM_COST.bomb} points` : !targets.length ? "everyone answered" : "";
+  return (
+    <div className="glass mx-auto -mt-6 mb-10 max-w-2xl rounded-2xl p-4">
+      <h3 className="mb-3 text-xs uppercase tracking-[0.3em] text-muted-foreground">Items · paid with your points</h3>
+      <div className="mx-auto grid max-w-lg grid-cols-2 gap-2">
+        <button type="button" disabled={bombOff} onClick={() => setAiming((a) => !a)}
+          className={`rounded-xl border px-2 py-3 text-center text-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${aiming && !bombOff ? "border-destructive bg-destructive/15" : "border-input hover:bg-secondary"}`}>
+          <span className="block text-lg">💣</span><span className="block font-semibold">Ink bomb</span>
+          <span className="block text-xs text-muted-foreground">−{ITEM_COST.bomb}{why && ` · ${why}`}</span>
+        </button>
+        <button type="button" disabled={!!me.shield || me.score < ITEM_COST.shield} onClick={onShield}
+          className={`rounded-xl border px-2 py-3 text-center text-sm transition disabled:cursor-not-allowed ${me.shield ? "border-primary bg-primary/15" : "border-input hover:bg-secondary disabled:opacity-40"}`}>
+          <span className="block text-lg">🛡</span><span className="block font-semibold">{me.shield ? "Shield up" : "Shield"}</span>
+          <span className="block text-xs text-muted-foreground">{me.shield ? "blocks the next bomb" : `−${ITEM_COST.shield}${me.score < ITEM_COST.shield ? ` · needs ${ITEM_COST.shield} points` : ""}`}</span>
+        </button>
+      </div>
+      <AnimatePresence>
+        {aiming && !bombOff && (
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <span className="text-xs uppercase tracking-widest text-muted-foreground">Throw at</span>
+            {targets.map((p) => (
+              <button key={p.id} type="button" onClick={() => { onBomb(p.id); setAiming(false); }}
+                className="rounded-full bg-destructive px-4 py-1.5 text-sm font-bold text-destructive-foreground hover:brightness-110">
+                💣 {p.name}{p.shield ? " 🛡" : ""}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 /** Live standings after every card, so everyone knows who's ahead. */
 function Standings({ state, meId }: { state: RoomState; meId: string }) {
   const ranked = state.players.filter((p) => p.role === "player").sort((a, b) => b.score - a.score);
@@ -527,7 +595,7 @@ function Standings({ state, meId }: { state: RoomState; meId: string }) {
       <ol className="space-y-1.5">
         {ranked.map((p, i) => (
           <motion.li key={p.id} layout className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${p.id === meId ? "bg-primary/20 ring-1 ring-primary" : "bg-secondary/50"}`}>
-            <span>{i === 0 ? "👑" : `${i + 1}.`} {p.name}{(p.streak ?? 0) >= 2 && <span className="ml-1.5 text-orange-400">🔥{p.streak}</span>}</span>
+            <span>{i === 0 ? "👑" : `${i + 1}.`} {p.name}{(p.streak ?? 0) >= 2 && <span className="ml-1.5 text-orange-400">🔥{p.streak}</span>}{p.shield && <span className="ml-1" title="Shield up">🛡</span>}</span>
             <span className="flex items-center gap-2">{(p.gain ?? 0) > 0 && <span className="text-xs text-success">+{p.gain}</span>}<b>{p.score}</b></span>
           </motion.li>
         ))}

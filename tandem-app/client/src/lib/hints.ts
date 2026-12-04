@@ -16,6 +16,9 @@ export function pointsFor(used: HintKind[]): number {
   return Math.max(0, BASE_POINTS - cost);
 }
 
+/** Items bought with your own points. Must match ITEM_COST in server/room-logic.js. */
+export const ITEM_COST = { bomb: 40, shield: 20 } as const;
+
 /** Bonus for right answers in a row: +20 for 2 in a row, +40 for 3, capped at +60. */
 export const streakBonus = (streak: number) => Math.min(STREAK_MAX, Math.max(0, streak - 1) * STREAK_STEP);
 

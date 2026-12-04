@@ -32,7 +32,7 @@ describe("mixed-language reading", () => {
   });
 });
 
-import { HINT_COST, eliminated, pointsFor, streakBonus } from "@/lib/hints";
+import { HINT_COST, ITEM_COST, eliminated, pointsFor, streakBonus } from "@/lib/hints";
 describe("clues", () => {
   it("costs 20 / 50 / 60: the AI hint is not free and costs the most", () => {
     expect(HINT_COST).toEqual({ eliminate: 20, category: 50, ai: 60 });
@@ -44,6 +44,27 @@ describe("clues", () => {
     const srv = await import("../../../server/room-logic.js");
     expect(srv.HINT_COST).toEqual(HINT_COST);
     for (let s = 0; s < 8; s++) expect(srv.streakBonus(s)).toBe(streakBonus(s));
+  });
+  it("ink bombs: once per card, only while the clock runs, only at players still choosing, and you must afford it", async () => {
+    // @ts-expect-error plain JS server module
+    const { canBomb, canShield, bombHits, ITEM_COST: SRV } = await import("../../../server/room-logic.js");
+    expect(SRV).toEqual(ITEM_COST);
+    const r = { phase: "question", reading: false, round: 3 };
+    const wei = { id: "w", role: "player", score: 100, choice: null, socketId: "s1" };
+    const yuki = { id: "y", role: "player", score: 0, choice: null, socketId: "s2" };
+    expect(canBomb(r, wei, yuki)).toBe(true);
+    expect(canBomb(r, wei, wei)).toBe(false);
+    expect(canBomb({ ...r, reading: true }, wei, yuki)).toBe(false);
+    expect(canBomb(r, { ...wei, bombRound: 3 }, yuki)).toBe(false);
+    expect(canBomb(r, wei, { ...yuki, choice: 2 })).toBe(false);
+    expect(canBomb(r, { ...wei, score: 39 }, yuki)).toBe(false);
+    expect(canBomb(r, wei, { ...yuki, role: "spectator" })).toBe(false);
+    expect(canShield(r, yuki)).toBe(false); // can't afford
+    expect(canShield(r, { ...wei, shield: true })).toBe(false);
+    // A shield bounces the bomb back at a thrower who is still choosing; otherwise it just blocks it.
+    expect(bombHits(wei, yuki)).toBe(yuki);
+    expect(bombHits(wei, { ...yuki, shield: true })).toBe(wei);
+    expect(bombHits({ ...wei, choice: 1 }, { ...yuki, shield: true })).toBe(null);
   });
   it("streaks add +20 per extra right answer, capped at +60; the final card doubles", async () => {
     expect([1, 2, 3, 4, 9].map(streakBonus)).toEqual([0, 20, 40, 60, 60]);

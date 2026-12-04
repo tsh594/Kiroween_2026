@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BASE_POINTS, HINT_COST, HINT_LABEL, HINT_ORDER, STREAK_MAX, STREAK_STEP } from "@/lib/hints";
+import { BASE_POINTS, HINT_COST, HINT_LABEL, HINT_ORDER, ITEM_COST, STREAK_MAX, STREAK_STEP } from "@/lib/hints";
 import { ROUND_SECONDS, TOTAL_ROUNDS } from "@/lib/room";
 import { MASTER_AFTER, RELATION_STYLE } from "@/lib/api";
 
@@ -41,19 +41,27 @@ export function HowToPlay({ compact = false }: { compact?: boolean }) {
         </ul>
       </Step>
 
-      <Step n={5} title="The reveal">
+      <Step n={5} title="Attack and defend">
+        Spend your own points on items while the clock runs:
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li><b>💣 Ink bomb</b> (−{ITEM_COST.bomb}): pick a player who is still choosing. Ink covers their answers for a few seconds, and everyone sees who threw it. One bomb per card.</li>
+          <li><b>🛡 Shield</b> (−{ITEM_COST.shield}): blocks the next bomb thrown at you and bounces it back at the thrower.</li>
+        </ul>
+      </Step>
+
+      <Step n={6} title="The reveal">
         When everyone has answered or time runs out, the card flips over. You'll see the word in both languages side by side,
         with its reading, its meaning, and a fun fact. The room creator deals the next card.
       </Step>
 
-      <Step n={6} title="Who wins">
+      <Step n={7} title="Who wins">
         The highest score after {TOTAL_ROUNDS} cards wins. Right answers <b>in a row</b> build a 🔥 streak: +{STREAK_STEP} bonus
         for 2 in a row, +{STREAK_STEP * 2} for 3, up to +{STREAK_MAX}. The <b>final card is worth double</b>, so nobody is out of it
         until the end. After every card you see the standings. The <b>similarity meter</b> shows how many of the words you saw
         mean the same thing in both languages. If you join late, you watch the current card and play from the next one.
       </Step>
 
-      <Step n={7} title="Sign in for more (optional)">
+      <Step n={8} title="Sign in for more (optional)">
         Guests can play everything. If you <b>sign in with GitHub</b>:
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Words you get wrong go on your <b>trap list</b>. A <b>practice game</b> deals your trap words mixed with similar words. Get a trap word right {MASTER_AFTER} times in a row there and it's mastered and leaves your list. Practice games don't count on the leaderboard.</li>

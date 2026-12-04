@@ -1,5 +1,6 @@
 // Live rooms for Tandem. Rooms run in memory while a game is on; rooms, answers, chat, scores and trap words are saved to Postgres.
 import { Server } from 'socket.io';
+import { ITEM_COST, INK_MS, canBomb, canShield, bombHits } from './room-logic.js';
 import { HINT_COST, roundPoints, createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, everyoneAnswered, featuredRounds, practiceDeck, MASTER_AFTER, rightFor } from './room-logic.js';
 import { WORDS, dealRound, dealWord, fromRow } from './content.js';
 import { optionalAuth, verifyToken } from './auth.js';
@@ -233,6 +234,23 @@ export function attachRooms(app, server, origin, db) {
       const r = rooms.get(code); const p = r?.players.get(socket.data.playerId);
       if (!r || !p || r.phase !== 'question' || p.role !== 'player' || p.choice !== null || !Object.hasOwn(HINT_COST, kind) || p.hints.includes(kind)) return;
       p.hints.push(kind); p.hintsTotal = (p.hintsTotal ?? 0) + 1;
+      broadcast(r);
+    });
+    // Items: an ink bomb covers another player's answers for a few seconds; a shield blocks it and bounces it back.
+    socket.on('item:bomb', ({ code, targetId }) => {
+      const r = rooms.get(code); const p = r?.players.get(socket.data?.playerId); const t = r?.players.get(String(targetId));
+      if (!r || !canBomb(r, p, t)) return;
+      p.score -= ITEM_COST.bomb; p.bombRound = r.round; p.itemsUsed = (p.itemsUsed ?? 0) + 1;
+      const blocked = !!t.shield, hit = bombHits(p, t);
+      if (blocked) t.shield = false;
+      io.to(code).emit('item:event', { kind: 'bomb', from: p.name, fromId: p.id, to: t.name, toId: t.id, blocked, hitId: hit?.id ?? null, ms: INK_MS });
+      broadcast(r);
+    });
+    socket.on('item:shield', ({ code }) => {
+      const r = rooms.get(code); const p = r?.players.get(socket.data?.playerId);
+      if (!r || !canShield(r, p)) return;
+      p.score -= ITEM_COST.shield; p.shield = true; p.itemsUsed = (p.itemsUsed ?? 0) + 1;
+      io.to(code).emit('item:event', { kind: 'shield', from: p.name, fromId: p.id });
       broadcast(r);
     });
     // One chat for the whole table; a message carries its channel so the client can mark watchers. Watchers' messages wait for the reveal.

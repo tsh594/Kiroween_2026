@@ -13,7 +13,12 @@ export const REVEAL_SECONDS = 4;
 export const TOTAL_ROUNDS = 10;
 
 export type Role = "player" | "spectator";
-export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; streak?: number; bestStreak?: number; gain?: number; lostStreak?: number; online?: boolean; signedIn?: boolean };
+export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; streak?: number; bestStreak?: number; gain?: number; lostStreak?: number; shield?: boolean; bombRound?: number; itemsUsed?: number; online?: boolean; signedIn?: boolean };
+type ItemEvent =
+  | { kind: "bomb"; from: string; fromId: string; to: string; toId: string; blocked: boolean; hitId: string | null; ms: number }
+  | { kind: "shield"; from: string; fromId: string };
+/** Ink on this player's answers: who threw it, and whether it bounced off a shield back at them. */
+export type Ink = { by: string; bounced: boolean; key: number } | null;
 export type Chat = { id: string; name: string; text: string; channel?: "players" | "spectators" };
 export type Phase = "connecting" | "missing" | "waiting" | "question" | "reveal" | "final";
 export type RoomState = {
@@ -82,10 +87,23 @@ export function useRoom(code: string, me: Player) {
     code, phase: hasServer ? "connecting" : "missing", round: 0, options: [], correct: -1, deadline: 0, players: [], chat: [],
   });
   const sock = useRef<Socket | null>(null);
+  const [ink, setInk] = useState<Ink>(null);
   useEffect(() => {
     if (!hasServer) return;
     const s = io(API_URL, { transports: ["websocket", "polling"] });
     sock.current = s;
+    let inkTimer: ReturnType<typeof setTimeout> | undefined;
+    // Everyone at the table sees who attacked whom; the player who gets hit gets ink over their answers.
+    s.on("item:event", (e: ItemEvent) => {
+      if (e.kind === "shield") { toast(`🛡 ${e.fromId === me.id ? "You" : e.from} raised a shield.`); return; }
+      const bounced = e.blocked && e.hitId === e.fromId;
+      if (e.hitId === me.id) {
+        toast.error(bounced ? `🛡 ${e.to}'s shield bounced your ink bomb back at you!` : `💣 ${e.from} threw an ink bomb at you!`);
+        setInk({ by: bounced ? e.to : e.from, bounced, key: Date.now() });
+        clearTimeout(inkTimer); inkTimer = setTimeout(() => setInk(null), e.ms);
+      } else if (e.blocked) toast(`🛡 ${e.to}'s shield blocked ${e.from}'s ink bomb${bounced ? " and bounced it back!" : "!"}`);
+      else toast(`💣 ${e.from} threw an ink bomb at ${e.toId === me.id ? "you" : e.to}!`);
+    });
     const join = () => s.emit("room:join", { code, playerId: me.id, name: me.name, dir: me.dir, token: getToken() });
     s.on("score:saved", ({ score }: { score: number }) => toast.success(`Score saved to the leaderboard: ${score} points`));
     // Practice games: each right answer on a trap word counts toward mastering it.
@@ -127,6 +145,7 @@ export function useRoom(code: string, me: Player) {
     window.addEventListener("pagehide", leave);
     window.addEventListener("pageshow", back);
     return () => {
+      clearTimeout(inkTimer);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", back);
       s.disconnect();
@@ -152,5 +171,9 @@ export function useRoom(code: string, me: Player) {
     choose: (i: number) => sock.current?.emit("answer:select", { code, choice: i, lang: view }),
     sendChat: (text: string) => sock.current?.emit("chat:send", { code, text }),
     takeHint: (kind: HintKind) => sock.current?.emit("hint:use", { code, kind }),
+    // Ink washes off when the card changes.
+    ink: state.phase === "question" ? ink : null,
+    throwBomb: (targetId: string) => sock.current?.emit("item:bomb", { code, targetId }),
+    buyShield: () => sock.current?.emit("item:shield", { code }),
   };
 }

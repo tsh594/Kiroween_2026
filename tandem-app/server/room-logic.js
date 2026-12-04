@@ -4,6 +4,18 @@ export const pointsFor = (used = []) => Math.max(0, 100 - [...new Set(used)].red
 // Right answers in a row earn a bonus: +20 for 2 in a row, +40 for 3, capped at +60. Must match src/lib/hints.ts.
 export const STREAK_STEP = 20, STREAK_MAX = 60;
 export const streakBonus = (streak = 0) => Math.min(STREAK_MAX, Math.max(0, streak - 1) * STREAK_STEP);
+// Items bought with your own points. Must match src/lib/hints.ts.
+export const ITEM_COST = { bomb: 40, shield: 20 };
+export const INK_MS = 4000;
+/** An ink bomb can be thrown once per card, after the clock starts, at another player still choosing. */
+export function canBomb(r, from, to) {
+  return !!from && !!to && r.phase === 'question' && !r.reading && from.role === 'player' && to.role === 'player' && from.id !== to.id
+    && !!to.socketId && to.choice === null && from.bombRound !== r.round && from.score >= ITEM_COST.bomb;
+}
+/** A shield can be bought during a card if you don't already hold one. */
+export function canShield(r, p) { return !!p && r.phase === 'question' && p.role === 'player' && !p.shield && p.score >= ITEM_COST.shield; }
+/** Who the bomb actually hits: the target, or (if their shield blocks it) the thrower when they are still choosing. */
+export function bombHits(from, to) { return to.shield ? (from.choice === null ? from : null) : to; }
 /** Points for one right answer: clue-reduced base plus streak bonus, doubled on the final card. */
 export const roundPoints = (used, streak, final) => (pointsFor(used) + streakBonus(streak)) * (final ? 2 : 1);
 // Must match hash() in src/lib/words.ts and buildRound() in src/lib/room.ts.
