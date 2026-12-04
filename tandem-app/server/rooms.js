@@ -102,6 +102,9 @@ export function attachRooms(app, server, origin, db) {
     if (r.phase !== 'question') return;
     clearTimeout(r.timer);
     r.phase = 'reveal'; r.reading = false; r.deadline = 0;
+    // Watchers' messages sent while the card was open reach the players only now, so nobody can leak the answer.
+    for (const m of r.heldChat ?? []) io.to(`${r.code}:players`).emit('chat:message', m);
+    r.heldChat = [];
     const wordId = r.content?.word.id;
     for (const p of r.players.values()) {
       if (p.role !== 'player') continue;
@@ -176,7 +179,8 @@ export function attachRooms(app, server, origin, db) {
       socket.join(`${code}:${channel}`);
       broadcast(r);
       // Earlier messages from everyone at the table (players and watchers share one chat).
-      const { rows } = await db.query('SELECT id, name, text, channel FROM room_messages WHERE room_code=$1 ORDER BY id DESC LIMIT 50', [code]).catch(() => ({ rows: [] }));
+      const hideWatchers = r.phase === 'question' && channel === 'players'; // no answer leaks through chat history either
+      const { rows } = await db.query(`SELECT id, name, text, channel FROM room_messages WHERE room_code=$1 ${hideWatchers ? "AND channel <> 'spectators'" : ''} ORDER BY id DESC LIMIT 50`, [code]).catch(() => ({ rows: [] }));
       socket.emit('chat:history', rows.reverse().map((m) => ({ ...m, id: String(m.id) })));
     });
     socket.on('round:start', async ({ code }) => {
@@ -227,14 +231,15 @@ export function attachRooms(app, server, origin, db) {
       p.hints.push(kind); p.hintsTotal = (p.hintsTotal ?? 0) + 1;
       broadcast(r);
     });
-    // One chat for the whole table; a message carries its channel so the client can mark watchers.
+    // One chat for the whole table; a message carries its channel so the client can mark watchers. Watchers' messages wait for the reveal.
     socket.on('chat:send', ({ code, text }) => {
       const r = rooms.get(code); const p = r?.players.get(socket.data.playerId);
       const clean = String(text ?? '').trim().slice(0, 300);
       if (!p || !clean) return;
       const channel = chatChannel(p);
       const msg = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: p.name, text: clean, channel };
-      io.to(code).emit('chat:message', msg);
+      if (p.role === 'spectator' && r.phase === 'question') { (r.heldChat ??= []).push(msg); io.to(`${code}:spectators`).emit('chat:message', msg); } // held back until the reveal
+      else io.to(code).emit('chat:message', msg);
       db.query('INSERT INTO room_messages(room_code,channel,name,text) VALUES($1,$2,$3,$4)', [code, channel, p.name, clean]).catch(() => {});
     });
   });
