@@ -571,7 +571,14 @@ function InkSplat({ ink }: { ink: NonNullable<Ink> }) {
 function ItemsTray({ state, me, onBomb, onShield }: { state: RoomState; me: Player; onBomb: (id: string) => void; onShield: () => void }) {
   const [aiming, setAiming] = useState(false);
   const rivals = state.players.filter((p) => p.role === "player" && p.id !== me.id && p.online !== false);
-  if (!rivals.length) return null;
+  // Playing alone: show what the items are, so people know to bring a friend.
+  if (!rivals.length) return (
+    <div className="glass mx-auto -mt-6 mb-10 max-w-2xl rounded-2xl p-4 text-center opacity-80">
+      <h3 className="mb-2 text-xs uppercase tracking-[0.3em] text-muted-foreground">Items</h3>
+      <p className="text-sm">💣 Ink bomb · 🛡 Shield</p>
+      <p className="mt-1 text-xs text-muted-foreground">Invite a friend with your room code to throw ink bombs and raise shields.</p>
+    </div>
+  );
   const targets = rivals.filter((p) => p.choice === null);
   const thrown = me.bombRound === state.round;
   const bombOff = !!state.reading || thrown || me.score < ITEM_COST.bomb || !targets.length;
