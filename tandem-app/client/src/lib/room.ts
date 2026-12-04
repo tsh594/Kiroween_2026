@@ -6,6 +6,7 @@ import { setFor, type Direction, type OptionSet } from "./content";
 import { API_URL, hasServer } from "./config";
 import { getToken } from "./api";
 import { toast } from "sonner";
+import { playBlock, playMessage, playPop, playShieldUp, playSplat } from "@/utils/soundEffects.js";
 
 export const ROUND_SECONDS = 20;
 export const REVEAL_SECONDS = 4;
@@ -101,8 +102,10 @@ export function useRoom(code: string, me: Player) {
     let inkTimer: ReturnType<typeof setTimeout> | undefined;
     // Everyone at the table sees who attacked whom; the player who gets hit gets ink over their answers.
     s.on("item:event", (e: ItemEvent) => {
-      if (e.kind === "shield") { toast(`🛡 ${e.fromId === me.id ? "You" : e.from} raised a shield.`); return; }
+      if (e.kind === "shield") { playShieldUp(); toast(`🛡 ${e.fromId === me.id ? "You" : e.from} raised a shield.`); return; }
       const bounced = e.blocked && e.hitId === e.fromId;
+      if (e.blocked) playBlock();
+      if (e.hitId) playSplat(e.hitId === me.id);
       if (e.hitId === me.id) {
         toast.error(bounced ? `🛡 ${e.to}'s shield bounced your ink bomb back at you!` : `💣 ${e.from} threw an ink bomb at you!`);
         setInk({ by: bounced ? e.to : e.from, bounced, key: Date.now() });
@@ -145,10 +148,12 @@ export function useRoom(code: string, me: Player) {
       });
     });
     s.on("room:react", (r: Reaction) => {
+      playPop();
       setReactions((prev) => [...prev, r].slice(-12));
       setTimeout(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), 2600);
     });
     s.on("chat:history", (list: Chat[]) => setState((prev) => ({ ...prev, chat: list })));
+    s.on("chat:message", (m: Chat) => { if (m.name !== me.name) playMessage(); }); // a soft ping for messages from others
     s.on("chat:message", (m: Chat) => setState((prev) => ({ ...prev, chat: [...prev.chat, m].slice(-100) })));
     // Tell the server right away when the tab closes or navigates away, so the host role moves instantly.
     const leave = () => { s.emit("room:leave", { code }); s.disconnect(); };

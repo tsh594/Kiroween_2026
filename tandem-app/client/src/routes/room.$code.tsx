@@ -15,7 +15,7 @@ import { LINES, speak } from "@/lib/host";
 import { useSettings } from "@/lib/settings";
 import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, REACTIONS, type Ink, type Player, type Reaction, type RoomState } from "@/lib/room";
 import type { Word } from "@/lib/words";
-import { playCorrect, playSwoosh, playTick, playWrong, setSfxMuted } from "@/utils/soundEffects.js";
+import { playClue, playCorrect, playDark, playFinale, playStreak, playSwoosh, playTick, playWrong, setSfxMuted } from "@/utils/soundEffects.js";
 import { RELATION_LABEL, personalFact } from "@/lib/words";
 import { similarity, similaritySentence, type Direction } from "@/lib/content";
 import { SiteNav } from "@/components/PageShell";
@@ -459,7 +459,7 @@ function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang, ink, on
   const [aiRound, setAiRound] = useState(0);
   const serverUsed = meP?.hints ?? [];
   const used: HintKind[] = aiRound === state.round && !serverUsed.includes("ai") ? [...serverUsed, "ai"] : serverUsed;
-  const hint = (k: HintKind) => { onHint(k); if (k === "ai") setAiRound(state.round); };
+  const hint = (k: HintKind) => { playClue(); onHint(k); if (k === "ai") setAiRound(state.round); };
   const reveal = state.phase === "reveal";
   const gone = used.includes("eliminate") && !reveal ? (state.drop ?? eliminated(state.code, state.round, state.correct)) : [];
   return (
@@ -820,9 +820,16 @@ function useSoundEffects(state: RoomState, meId: string) {
   useEffect(() => { setSfxMuted(s.muted); }, [s.muted]);
   const meP = state.players.find((p) => p.id === meId);
   useEffect(() => {
-    if (state.phase === "question") playSwoosh();
+    if (state.phase === "question") {
+      playSwoosh();
+      if (state.hiddenFrom && state.round === state.hiddenFrom) playDark(); // the scores just went dark
+    }
     if (state.phase === "reveal" && meP?.role === "player") {
-      if (meP.choice !== null && meP.choice === state.correct) playCorrect(); else playWrong();
+      if (meP.choice !== null && meP.choice === state.correct) { playCorrect(); if ((meP.streak ?? 0) >= 2) playStreak(meP.streak ?? 2); } else playWrong();
+    }
+    if (state.phase === "final" && meP) {
+      const top = Math.max(...state.players.map((p) => p.score));
+      playFinale(meP.score === top && top > 0);
     }
   }, [state.phase, state.round]);
   useEffect(() => {
