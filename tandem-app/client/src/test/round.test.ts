@@ -32,10 +32,26 @@ describe("mixed-language reading", () => {
   });
 });
 
-import { HINT_COST, eliminated, pointsFor } from "@/lib/hints";
+import { HINT_COST, eliminated, pointsFor, streakBonus } from "@/lib/hints";
 describe("clues", () => {
-  it("costs 20 / 50, category the most", () => {
-    expect(HINT_COST).toEqual({ eliminate: 20, category: 50 });
+  it("costs 20 / 50 / 60: the AI hint is not free and costs the most", () => {
+    expect(HINT_COST).toEqual({ eliminate: 20, category: 50, ai: 60 });
+    expect(pointsFor(["ai"])).toBe(40);
+    expect(Math.max(...Object.values(HINT_COST))).toBe(HINT_COST.ai);
+  });
+  it("client and server agree on clue costs and streak bonuses", async () => {
+    // @ts-expect-error plain JS server module
+    const srv = await import("../../../server/room-logic.js");
+    expect(srv.HINT_COST).toEqual(HINT_COST);
+    for (let s = 0; s < 8; s++) expect(srv.streakBonus(s)).toBe(streakBonus(s));
+  });
+  it("streaks add +20 per extra right answer, capped at +60; the final card doubles", async () => {
+    expect([1, 2, 3, 4, 9].map(streakBonus)).toEqual([0, 20, 40, 60, 60]);
+    // @ts-expect-error plain JS server module
+    const { roundPoints } = await import("../../../server/room-logic.js");
+    expect(roundPoints([], 1, false)).toBe(100);
+    expect(roundPoints(["eliminate"], 3, false)).toBe(120);
+    expect(roundPoints([], 2, true)).toBe(240);
   });
   it("lowers points and never goes below 0", () => {
     expect(pointsFor([])).toBe(100);

@@ -13,7 +13,7 @@ export const REVEAL_SECONDS = 4;
 export const TOTAL_ROUNDS = 10;
 
 export type Role = "player" | "spectator";
-export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; online?: boolean; signedIn?: boolean };
+export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; streak?: number; bestStreak?: number; gain?: number; lostStreak?: number; online?: boolean; signedIn?: boolean };
 export type Chat = { id: string; name: string; text: string; channel?: "players" | "spectators" };
 export type Phase = "connecting" | "missing" | "waiting" | "question" | "reveal" | "final";
 export type RoomState = {

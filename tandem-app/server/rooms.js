@@ -1,6 +1,6 @@
 // Live rooms for Tandem. Rooms run in memory while a game is on; rooms, answers, chat, scores and trap words are saved to Postgres.
 import { Server } from 'socket.io';
-import { HINT_COST, pointsFor, createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, everyoneAnswered, featuredRounds, practiceDeck, MASTER_AFTER, rightFor } from './room-logic.js';
+import { HINT_COST, roundPoints, createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, everyoneAnswered, featuredRounds, practiceDeck, MASTER_AFTER, rightFor } from './room-logic.js';
 import { WORDS, dealRound, dealWord, fromRow } from './content.js';
 import { optionalAuth, verifyToken } from './auth.js';
 import { APPROVE_AT } from './api.js';
@@ -79,7 +79,7 @@ export function attachRooms(app, server, origin, db) {
     // The clock waits for the hosts to finish reading (at most READ_CAP_MS).
     Object.assign(r, { round, phase: 'question', content, correct: content.correct, deadline: 0, reading: true, done: new Set() });
     for (const p of r.players.values()) {
-      p.choice = null; p.hints = []; p.lang = null;
+      p.choice = null; p.hints = []; p.lang = null; p.gain = 0; p.lostStreak = 0;
       if (p.role === 'spectator') {
         p.role = 'player';
         const s = io.sockets.sockets.get(p.socketId);
@@ -110,11 +110,15 @@ export function attachRooms(app, server, origin, db) {
       if (p.role !== 'player') continue;
       p.played = (p.played ?? 0) + 1;
       if (p.choice === rightFor(r, p)) {
-        p.score += pointsFor(p.hints); p.correct = (p.correct ?? 0) + 1;
+        p.streak = (p.streak ?? 0) + 1; p.bestStreak = Math.max(p.bestStreak ?? 0, p.streak);
+        p.gain = roundPoints(p.hints, p.streak, r.round >= TOTAL);
+        p.score += p.gain; p.correct = (p.correct ?? 0) + 1;
         if (r.practiceFor && p.accountId && wordId) practiceRight(p, r.content.word);
+        continue;
       }
+      p.lostStreak = p.streak ?? 0; p.streak = 0; p.gain = 0;
       // A wrong answer (or no answer) automatically goes on a signed-in player's trap list, and resets its streak.
-      else if (p.accountId && wordId) {
+      if (p.accountId && wordId) {
         db.query(
           `INSERT INTO player_missed_words (player_id, word_id) VALUES ($1, $2)
            ON CONFLICT (player_id, word_id) DO UPDATE SET miss_count = player_missed_words.miss_count + 1, correct_streak = 0, last_missed_at = NOW()`,

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BASE_POINTS, HINT_COST, HINT_LABEL, HINT_ORDER } from "@/lib/hints";
+import { BASE_POINTS, HINT_COST, HINT_LABEL, HINT_ORDER, STREAK_MAX, STREAK_STEP } from "@/lib/hints";
 import { ROUND_SECONDS, TOTAL_ROUNDS } from "@/lib/room";
 import { MASTER_AFTER, RELATION_STYLE } from "@/lib/api";
 
@@ -31,7 +31,7 @@ export function HowToPlay({ compact = false }: { compact?: boolean }) {
 
       <Step n={4} title="Use clues if you're stuck">
         A right answer is worth <b>{BASE_POINTS} points</b>. Each clue lowers what it's worth:
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-3 grid gap-2 sm:grid-cols-3">
           {HINT_ORDER.map((k) => (
             <li key={k} className="rounded-xl border border-border bg-secondary/40 p-3">
               <span className="text-lg">{HINT_LABEL[k].icon}</span> <b>{HINT_LABEL[k].title}</b> <span className="text-muted-foreground">−{HINT_COST[k]}</span>
@@ -47,7 +47,9 @@ export function HowToPlay({ compact = false }: { compact?: boolean }) {
       </Step>
 
       <Step n={6} title="Who wins">
-        The highest score after {TOTAL_ROUNDS} cards wins. The <b>similarity meter</b> shows how many of the words you saw
+        The highest score after {TOTAL_ROUNDS} cards wins. Right answers <b>in a row</b> build a 🔥 streak: +{STREAK_STEP} bonus
+        for 2 in a row, +{STREAK_STEP * 2} for 3, up to +{STREAK_MAX}. The <b>final card is worth double</b>, so nobody is out of it
+        until the end. After every card you see the standings. The <b>similarity meter</b> shows how many of the words you saw
         mean the same thing in both languages. If you join late, you watch the current card and play from the next one.
       </Step>
 

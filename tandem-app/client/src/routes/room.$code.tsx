@@ -13,14 +13,14 @@ import { PageCard } from "@/components/PageCard";
 import { Deck } from "@/components/Deck";
 import { LINES, speak } from "@/lib/host";
 import { useSettings } from "@/lib/settings";
-import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, type RoomState } from "@/lib/room";
+import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, type Player, type RoomState } from "@/lib/room";
 import type { Word } from "@/lib/words";
 import { playCorrect, playSwoosh, playTick, playWrong, setSfxMuted } from "@/utils/soundEffects.js";
 import { RELATION_LABEL, personalFact } from "@/lib/words";
 import { similarity, similaritySentence, type Direction } from "@/lib/content";
 import { SiteNav } from "@/components/PageShell";
 import { MASTER_AFTER } from "@/lib/api";
-import { HINT_COST, HINT_LABEL, HINT_ORDER, eliminated, pointsFor, type HintKind } from "@/lib/hints";
+import { HINT_COST, HINT_LABEL, HINT_ORDER, eliminated, pointsFor, streakBonus, type HintKind } from "@/lib/hints";
 import { generateContextSentence, generateLanguageMnemonic, type AiResult } from "@/lib/ai";
 import table from "@/assets/table-felt.jpg";
 
@@ -271,7 +271,7 @@ function Timer({ deadline, reveal, reading }: { deadline: number; reveal: boolea
   );
 }
 
-function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meName: string }) {
+function WordFace({ state, meId, meName, aiRound = 0 }: { state: RoomState; meId: string; meName: string; aiRound?: number }) {
   const w = wordOf(state);
   const { s } = useSettings();
   const reveal = state.phase === "reveal";
@@ -309,6 +309,13 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
     } finally { setAiBusy(false); }
   };
 
+  // The AI Hint is a paid clue from the Clues tray (it lowers this card's points); show it once it's taken.
+  const aiPaid = !reveal && (aiRound === state.round || !!state.players.find((p) => p.id === meId)?.hints?.includes("ai"));
+  const aiAsked = useRef(0);
+  useEffect(() => {
+    if (aiPaid && aiAsked.current !== state.round) { aiAsked.current = state.round; void handleContext(); }
+  }, [aiPaid, state.round]);
+
   const handleMnemonic = async () => {
     setAiBusy(true);
     try {
@@ -322,7 +329,9 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
 
   return (
     <div dir="ltr" className="flex h-full min-h-0 flex-col p-5 text-center md:p-6">
-      <span className="text-xs uppercase tracking-[0.3em] opacity-60">Card {state.round} / {TOTAL_ROUNDS}</span>
+      {state.round >= TOTAL_ROUNDS
+        ? <span className="mx-auto animate-pulse rounded-full bg-primary px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-primary-foreground">⭐ Final card · double points</span>
+        : <span className="text-xs uppercase tracking-[0.3em] opacity-60">Card {state.round} / {TOTAL_ROUNDS}</span>}
       {reveal ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
           <span className="rounded-full bg-accent px-3 py-1 text-xs font-bold uppercase tracking-widest text-accent-foreground">{RELATION_LABEL[w.relation]}</span>
@@ -354,17 +363,10 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
         </div>
       )}
 
-      {/* Question Phase only: Spoiler-Free Context Sentence */}
-      {!reveal && (
+      {/* Question Phase only: Spoiler-Free Context Sentence, shown once the player has paid for the AI Hint clue */}
+      {!reveal && (aiPaid || sentenceOut) && (
         <div className="mt-3">
-          <button
-            type="button"
-            onClick={handleContext}
-            disabled={aiBusy}
-            className="rounded-full border border-paper-ink/30 px-3 py-1 text-xs font-semibold hover:bg-paper-ink/10 disabled:opacity-50"
-          >
-            {aiBusy ? "Thinking…" : "✨ AI Hint"}
-          </button>
+          {!sentenceOut && <p className="animate-pulse text-xs font-semibold">✨ AI is writing your hint…</p>}
           {sentenceOut && (
             <div className="mt-2 rounded-lg bg-paper-ink/10 p-2 text-xs">
               <p className="font-['Noto_Serif_JP'] text-sm font-semibold">{sentenceOut.data}</p>
@@ -405,7 +407,7 @@ function WordFace({ state, meId, meName }: { state: RoomState; meId: string; meN
   );
 }
 
-function Stage({ state, meId, meName, children, side }: { state: RoomState; meId: string; meName: string; children: React.ReactNode; side?: React.ReactNode }) {
+function Stage({ state, meId, meName, children, side, aiRound = 0 }: { state: RoomState; meId: string; meName: string; children: React.ReactNode; side?: React.ReactNode; aiRound?: number }) {
   const [flipped, setFlipped] = useState(false);
   useEffect(() => { setFlipped(false); const t = setTimeout(() => setFlipped(true), 500); return () => clearTimeout(t); }, [state.round]);
   return (
@@ -415,7 +417,7 @@ function Stage({ state, meId, meName, children, side }: { state: RoomState; meId
           <div className="hidden md:block"><Deck round={state.round} /></div>
           <motion.div key={state.round} initial={{ x: -260, y: -40, rotate: -12, opacity: 0 }} animate={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
             transition={{ duration: 0.6, ease: "easeOut" }}>
-            <PageCard flipped={flipped} className="h-[min(360px,62vh)] w-[min(270px,72vw)] md:h-[420px] md:w-[320px]" front={null} back={<WordFace state={state} meId={meId} meName={meName} />} />
+            <PageCard flipped={flipped} className="h-[min(360px,62vh)] w-[min(270px,72vw)] md:h-[420px] md:w-[320px]" front={null} back={<WordFace state={state} meId={meId} meName={meName} aiRound={aiRound} />} />
           </motion.div>
           <Timer deadline={state.deadline} reveal={state.phase === "reveal"} reading={!!state.reading} />
         </div>
@@ -429,11 +431,16 @@ function Stage({ state, meId, meName, children, side }: { state: RoomState; meId
 function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void; onPickLang: (l: "ja" | "zh") => void }) {
   const meP = state.players.find((p) => p.id === meId);
   const mine = meP?.choice ?? null;
-  const used = meP?.hints ?? [];
+  // The AI Hint starts on this device at once (so Gemini Nano works offline); the charge goes to the server
+  // in the same click, and Socket.IO queues it before the answer if the connection is down.
+  const [aiRound, setAiRound] = useState(0);
+  const serverUsed = meP?.hints ?? [];
+  const used: HintKind[] = aiRound === state.round && !serverUsed.includes("ai") ? [...serverUsed, "ai"] : serverUsed;
+  const hint = (k: HintKind) => { onHint(k); if (k === "ai") setAiRound(state.round); };
   const reveal = state.phase === "reveal";
   const gone = used.includes("eliminate") && !reveal ? (state.drop ?? eliminated(state.code, state.round, state.correct)) : [];
   return (
-    <Stage state={state} meId={meId} meName={meName}>
+    <Stage state={state} meId={meId} meName={meName} aiRound={aiRound}>
       {meP?.dir === "en" && !reveal && (
         <div role="group" aria-label="Which language do you want to guess?" className="mx-auto mt-6 flex justify-center gap-2">
           {(["ja", "zh"] as const).map((l) => (
@@ -463,7 +470,9 @@ function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang }: { sta
           );
         })}
       </div>
-      {!reveal && <CluesTray state={state} used={used} locked={mine !== null} onHint={onHint} />}
+      {!reveal && <CluesTray state={state} used={used} locked={mine !== null} onHint={hint} streak={meP?.streak ?? 0} />}
+      {reveal && meP && <RoundResult me={meP} />}
+      {reveal && <Standings state={state} meId={meId} />}
     </Stage>
   );
 }
@@ -489,15 +498,56 @@ function NextBar({ state, meId, onNext }: { state: RoomState; meId: string; onNe
   );
 }
 
-function CluesTray({ state, used, locked, onHint }: { state: RoomState; used: HintKind[]; locked: boolean; onHint: (k: HintKind) => void }) {
+/** Your result for this card: points won (with streak / final-card bonus) or the streak you just lost. */
+function RoundResult({ me }: { me: Player }) {
+  const gain = me.gain ?? 0, streak = me.streak ?? 0, lost = me.lostStreak ?? 0;
+  if (me.role !== "player") return null;
+  return (
+    <motion.div initial={{ scale: 0.4, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.4 }}
+      className="mx-auto -mt-2 mb-4 flex flex-col items-center gap-1 text-center">
+      {gain > 0 ? (
+        <>
+          <span className="gold-text font-display text-5xl font-bold">+{gain}</span>
+          {streak >= 2 && <span className="rounded-full bg-orange-500/90 px-3 py-1 text-sm font-bold text-white shadow">🔥 {streak} in a row! +{streakBonus(streak)} bonus</span>}
+        </>
+      ) : (
+        <span className="font-display text-2xl text-muted-foreground">{lost >= 2 ? `💨 Streak of ${lost} lost` : "No points this card"}</span>
+      )}
+    </motion.div>
+  );
+}
+
+/** Live standings after every card, so everyone knows who's ahead. */
+function Standings({ state, meId }: { state: RoomState; meId: string }) {
+  const ranked = state.players.filter((p) => p.role === "player").sort((a, b) => b.score - a.score);
+  if (ranked.length < 2) return null;
+  return (
+    <div className="glass mx-auto mb-6 max-w-md rounded-2xl p-4">
+      <h3 className="mb-2 text-xs uppercase tracking-[0.3em] text-muted-foreground">Standings</h3>
+      <ol className="space-y-1.5">
+        {ranked.map((p, i) => (
+          <motion.li key={p.id} layout className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${p.id === meId ? "bg-primary/20 ring-1 ring-primary" : "bg-secondary/50"}`}>
+            <span>{i === 0 ? "👑" : `${i + 1}.`} {p.name}{(p.streak ?? 0) >= 2 && <span className="ml-1.5 text-orange-400">🔥{p.streak}</span>}</span>
+            <span className="flex items-center gap-2">{(p.gain ?? 0) > 0 && <span className="text-xs text-success">+{p.gain}</span>}<b>{p.score}</b></span>
+          </motion.li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function CluesTray({ state, used, locked, onHint, streak }: { state: RoomState; used: HintKind[]; locked: boolean; onHint: (k: HintKind) => void; streak: number }) {
   const w = wordOf(state);
+  const final = state.round >= TOTAL_ROUNDS;
+  const worth = (pointsFor(used) + streakBonus(streak + 1)) * (final ? 2 : 1);
   return (
     <div className="glass mx-auto mb-10 max-w-2xl rounded-2xl p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Clues</h3>
-        <span className="text-sm">Worth <b className="text-primary">{pointsFor(used)}</b> if correct</span>
+        {streak >= 1 && <span className="text-xs font-semibold text-orange-400">🔥 {streak} in a row · next right answer +{streakBonus(streak + 1)}</span>}
+        <span className="text-sm">Worth <b className="text-primary">{worth}</b> if correct{final && " (×2!)"}</span>
       </div>
-      <div className="mx-auto grid max-w-md grid-cols-2 gap-2">
+      <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
         {HINT_ORDER.map((k) => {
           const on = used.includes(k);
           return (
@@ -576,7 +626,7 @@ function Final({ state, meId }: { state: RoomState; meId: string }) {
           <motion.li key={p.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.3 + i * 0.15 }}
             className={`flex justify-between rounded-lg px-4 py-3 ${p.id === meId ? "bg-primary text-primary-foreground" : "bg-secondary/60"}`}>
             <span>{i + 1}. {p.name}<Left p={p} /></span>
-            <span className="flex items-center gap-3"><span className="text-xs opacity-70">{p.hintsTotal ?? 0} clue{(p.hintsTotal ?? 0) === 1 ? "" : "s"}</span><b>{p.score}</b></span>
+            <span className="flex items-center gap-3">{(p.bestStreak ?? 0) >= 2 && <span className="text-xs opacity-80">🔥 best {p.bestStreak}</span>}<span className="text-xs opacity-70">{p.hintsTotal ?? 0} clue{(p.hintsTotal ?? 0) === 1 ? "" : "s"}</span><b>{p.score}</b></span>
           </motion.li>
         ))}
       </ol>

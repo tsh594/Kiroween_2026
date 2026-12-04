@@ -1,6 +1,11 @@
 // Pure room rules (no network code) so they can be tested.
-export const HINT_COST = { eliminate: 20, category: 50 }; // must match src/lib/hints.ts
+export const HINT_COST = { eliminate: 20, category: 50, ai: 60 }; // must match src/lib/hints.ts
 export const pointsFor = (used = []) => Math.max(0, 100 - [...new Set(used)].reduce((s, k) => s + (Object.hasOwn(HINT_COST, k) ? HINT_COST[k] : 0), 0));
+// Right answers in a row earn a bonus: +20 for 2 in a row, +40 for 3, capped at +60. Must match src/lib/hints.ts.
+export const STREAK_STEP = 20, STREAK_MAX = 60;
+export const streakBonus = (streak = 0) => Math.min(STREAK_MAX, Math.max(0, streak - 1) * STREAK_STEP);
+/** Points for one right answer: clue-reduced base plus streak bonus, doubled on the final card. */
+export const roundPoints = (used, streak, final) => (pointsFor(used) + streakBonus(streak)) * (final ? 2 : 1);
 // Must match hash() in src/lib/words.ts and buildRound() in src/lib/room.ts.
 export function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return Math.abs(h); }
 export const correctFor = (code, round, seed) => hash(`${seed}-${code}-${round}-c`) % 4;
