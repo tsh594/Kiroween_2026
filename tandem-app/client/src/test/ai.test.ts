@@ -32,7 +32,7 @@ describe("Hybrid AI routing and spoiler guard", () => {
       availability: async () => "available",
       create: async () => ({
         prompt: async (text: string) =>
-          text === "Hi" ? "Hi" : "**I found a letter in the mailbox.**",
+          text === "Hi" ? "Hi" : "**I found a letter and a _____ in the mailbox.**",
         destroy: () => {},
       }),
     });
@@ -41,8 +41,21 @@ describe("Hybrid AI routing and spoiler guard", () => {
     const res = await generateContextSentence("手紙", "tegami", "letter", "toilet paper", "Japanese", false);
 
     expect(res.source).toBe("on-device");
-    expect(res.data).toBe("I found a _____ in the mailbox.");
+    expect(res.data).toBe("I found a _____ and a _____ in the mailbox.");
     expect(generateContentMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to cloud when on-device output has no blank to fill", async () => {
+    vi.stubGlobal("LanguageModel", {
+      availability: async () => "available",
+      create: async () => ({ prompt: async () => "Please go ahead and ask your question.", destroy: () => {} }),
+    });
+
+    const { generateContextSentence } = await import("@/lib/ai");
+    const res = await generateContextSentence("手紙", "tegami", "letter", "toilet paper", "Japanese", false);
+
+    expect(res.source).toBe("cloud");
+    expect(generateContentMock).toHaveBeenCalledTimes(1);
   });
 
   it("bypasses local Nano and routes to Cloud when forceCloud is true", async () => {

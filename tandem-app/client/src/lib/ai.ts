@@ -120,7 +120,9 @@ Rules:
 Example for "letter": "I checked the mailbox this morning and found a _____ from my sister."
 Output ONLY that single sentence.`;
 
-  const res = await runHybridPrompt(prompt, forceCloud);
+  let res = await runHybridPrompt(prompt, forceCloud);
+  // Small on-device models sometimes ignore the task (e.g. "Please ask your question"); with no blank it is useless, so retry once in the cloud.
+  if (res.source === "on-device" && !res.data.includes("_____")) res = await runHybridPrompt(prompt, true);
 
   // Hard spoiler guard: redact core leaked words from targetMeaning (skipping common filler adjectives)
   const STOP_WORDS = new Set(["the", "and", "for", "with", "from", "into", "small", "large", "big", "old", "new", "traditional", "modern", "type", "kind", "person", "thing", "object", "act", "action"]);
