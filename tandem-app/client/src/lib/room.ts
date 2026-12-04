@@ -13,7 +13,7 @@ export const REVEAL_SECONDS = 4;
 export const TOTAL_ROUNDS = 10;
 
 export type Role = "player" | "spectator";
-export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; streak?: number; bestStreak?: number; gain?: number; lostStreak?: number; shield?: boolean; bombRound?: number; itemsUsed?: number; online?: boolean; signedIn?: boolean };
+export type Player = { id: string; name: string; dir?: Direction; lang?: "ja" | "zh" | null; role: Role; score: number; choice: number | null; hints?: HintKind[]; hintsTotal?: number; streak?: number; bestStreak?: number; gain?: number; lostStreak?: number; shield?: boolean; bombRound?: number; itemsUsed?: number; scoreHidden?: boolean; online?: boolean; signedIn?: boolean };
 type ItemEvent =
   | { kind: "bomb"; from: string; fromId: string; to: string; toId: string; blocked: boolean; hitId: string | null; ms: number }
   | { kind: "shield"; from: string; fromId: string };
@@ -49,7 +49,12 @@ export type RoomState = {
   practice?: boolean | undefined;
   /** Trap words this player mastered during this practice game (off their list now). */
   mastered?: string[] | undefined;
+  /** From this card on, other players' scores are hidden until the final results. */
+  hiddenFrom?: number | undefined;
 };
+/** A floating emoji someone at the table sent. */
+export type Reaction = { id: string; name: string; emoji: string };
+export const REACTIONS = ["😂", "😱", "🔥", "👏", "😭", "🤯"] as const; // must match server/room-logic.js
 
 export { API_URL, hasServer };
 
@@ -88,6 +93,7 @@ export function useRoom(code: string, me: Player) {
   });
   const sock = useRef<Socket | null>(null);
   const [ink, setInk] = useState<Ink>(null);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
   useEffect(() => {
     if (!hasServer) return;
     const s = io(API_URL, { transports: ["websocket", "polling"] });
@@ -123,7 +129,9 @@ export function useRoom(code: string, me: Player) {
     s.on("room:state", (st: ServerState) => {
       // The server deals each card once and hides the right answers (-1) until the reveal.
       const { content, correctZh, missing: _m, ...rest } = st;
-      setState((prev) => {
+      setState((prev0) => {
+        // A rematch starts a new game at the same table: forget the last game's words.
+        const prev = st.phase === "waiting" && prev0.phase === "final" ? { ...prev0, seen: [], missed: [], mastered: [] } : prev0;
         const seen = content && !(prev.seen ?? []).some((w) => w.id === content.word.id) ? [...(prev.seen ?? []), content.word] : prev.seen;
         // At the reveal, remember the card if this player got it wrong (judged in their own direction).
         let missed = prev.missed;
@@ -135,6 +143,10 @@ export function useRoom(code: string, me: Player) {
         }
         return { ...prev, ...rest, seen, missed, word: content?.word, options: content?.options ?? [], drop: content?.drop, zh: content ? { ...content.zh, correct: correctZh ?? -1 } : undefined };
       });
+    });
+    s.on("room:react", (r: Reaction) => {
+      setReactions((prev) => [...prev, r].slice(-12));
+      setTimeout(() => setReactions((prev) => prev.filter((x) => x.id !== r.id)), 2600);
     });
     s.on("chat:history", (list: Chat[]) => setState((prev) => ({ ...prev, chat: list })));
     s.on("chat:message", (m: Chat) => setState((prev) => ({ ...prev, chat: [...prev.chat, m].slice(-100) })));
@@ -175,5 +187,8 @@ export function useRoom(code: string, me: Player) {
     ink: state.phase === "question" ? ink : null,
     throwBomb: (targetId: string) => sock.current?.emit("item:bomb", { code, targetId }),
     buyShield: () => sock.current?.emit("item:shield", { code }),
+    rematch: () => sock.current?.emit("room:rematch", { code }),
+    reactions,
+    react: (emoji: string) => sock.current?.emit("room:react", { code, emoji }),
   };
 }

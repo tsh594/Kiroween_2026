@@ -66,6 +66,18 @@ describe("clues", () => {
     expect(bombHits(wei, { ...yuki, shield: true })).toBe(wei);
     expect(bombHits({ ...wei, choice: 1 }, { ...yuki, shield: true })).toBe(null);
   });
+  it("the last 3 cards hide other players' scores, never your own, and the final results show everything", async () => {
+    // @ts-expect-error plain JS server module
+    const { scoresHidden, playerView } = await import("../../../server/room-logic.js");
+    expect([7, 8, 10].map((round) => scoresHidden({ phase: "question", round }, 10))).toEqual([false, true, true]);
+    expect(scoresHidden({ phase: "final", round: 10 }, 10)).toBe(false);
+    const wei = { id: "w", name: "Wei", score: 340, streak: 3, gain: 120, shield: true };
+    expect(playerView(wei, "w", true)).toEqual(wei);
+    const seen = playerView(wei, "y", true);
+    expect(seen).toMatchObject({ id: "w", name: "Wei", score: 0, scoreHidden: true });
+    expect(seen.streak).toBeUndefined(); expect(seen.gain).toBeUndefined(); expect(seen.shield).toBeUndefined();
+    expect(playerView(wei, "y", false)).toEqual(wei);
+  });
   it("streaks add +20 per extra right answer, capped at +60; the final card doubles", async () => {
     expect([1, 2, 3, 4, 9].map(streakBonus)).toEqual([0, 20, 40, 60, 60]);
     // @ts-expect-error plain JS server module

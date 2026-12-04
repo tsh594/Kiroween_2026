@@ -57,7 +57,7 @@ export function HowToPlay({ compact = false }: { compact?: boolean }) {
       <Step n={7} title="Who wins">
         The highest score after {TOTAL_ROUNDS} cards wins. Right answers <b>in a row</b> build a 🔥 streak: +{STREAK_STEP} bonus
         for 2 in a row, +{STREAK_STEP * 2} for 3, up to +{STREAK_MAX}. The <b>final card is worth double</b>, so nobody is out of it
-        until the end. After every card you see the standings. The <b>similarity meter</b> shows how many of the words you saw
+        until the end. After every card you see the standings, except on the <b>last 3 cards</b>: then the scores go dark and only you know yours, until the final results. When the game ends, the room creator can start a <b>rematch</b> at the same table. The <b>similarity meter</b> shows how many of the words you saw
         mean the same thing in both languages. If you join late, you watch the current card and play from the next one.
       </Step>
 

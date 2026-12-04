@@ -4,6 +4,20 @@ export const pointsFor = (used = []) => Math.max(0, 100 - [...new Set(used)].red
 // Right answers in a row earn a bonus: +20 for 2 in a row, +40 for 3, capped at +60. Must match src/lib/hints.ts.
 export const STREAK_STEP = 20, STREAK_MAX = 60;
 export const streakBonus = (streak = 0) => Math.min(STREAK_MAX, Math.max(0, streak - 1) * STREAK_STEP);
+// The last HIDE_LAST cards are played "in the dark": you see only your own score until the final results.
+export const HIDE_LAST = 3;
+export const scoresHidden = (r, total) => (r.phase === 'question' || r.phase === 'reveal') && r.round > total - HIDE_LAST;
+const SECRET = ['score', 'gain', 'streak', 'lostStreak', 'bestStreak', 'correct', 'shield'];
+/** A player as `viewerId` may see them: while scores are hidden, other players' scores and streaks are left out. */
+export function playerView(p, viewerId, hidden) {
+  if (!hidden || p.id === viewerId) return p;
+  const q = { ...p, score: 0, scoreHidden: true };
+  for (const k of SECRET) if (k !== 'score') delete q[k];
+  return q;
+}
+/** Emoji reactions anyone at the table can send. */
+export const REACTIONS = ['😂', '😱', '🔥', '👏', '😭', '🤯'];
+
 // Items bought with your own points. Must match src/lib/hints.ts.
 export const ITEM_COST = { bomb: 40, shield: 20 };
 export const INK_MS = 4000;

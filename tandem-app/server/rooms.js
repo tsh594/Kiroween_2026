@@ -1,6 +1,6 @@
 // Live rooms for Tandem. Rooms run in memory while a game is on; rooms, answers, chat, scores and trap words are saved to Postgres.
 import { Server } from 'socket.io';
-import { ITEM_COST, INK_MS, canBomb, canShield, bombHits } from './room-logic.js';
+import { ITEM_COST, INK_MS, canBomb, canShield, bombHits, HIDE_LAST, scoresHidden, playerView, REACTIONS } from './room-logic.js';
 import { HINT_COST, roundPoints, createRoom, canStart, chatChannel, canAdvance, nextCreator, allRead, everyoneAnswered, featuredRounds, practiceDeck, MASTER_AFTER, rightFor } from './room-logic.js';
 import { WORDS, dealRound, dealWord, fromRow } from './content.js';
 import { optionalAuth, verifyToken } from './auth.js';
@@ -39,15 +39,20 @@ export function attachRooms(app, server, origin, db) {
     res.status(404).json({ exists: false });
   });
 
-  const publicState = (r) => ({
+  const publicState = (r, viewerId = null) => ({
     code: r.code, phase: r.phase === 'dealing' ? 'waiting' : r.phase, round: r.round, deadline: r.deadline, reading: !!r.reading, creatorId: r.creatorId, practice: !!r.practiceFor,
     // Same card for everyone; the right answers stay hidden until the reveal.
     content: r.content ? { word: r.content.word, options: r.content.options, drop: r.content.drop, zh: { options: r.content.zh.options, drop: r.content.zh.drop } } : undefined,
     correct: r.phase === 'question' ? -1 : r.correct,
     correctZh: r.phase === 'question' || !r.content ? -1 : r.content.zh.correct,
-    players: [...r.players.values()].map(({ socketId, accountId, ...p }) => ({ ...p, signedIn: !!accountId, online: !!socketId })),
+    hiddenFrom: TOTAL - HIDE_LAST + 1,
+    players: [...r.players.values()].map(({ socketId, accountId, ...p }) => playerView({ ...p, signedIn: !!accountId, online: !!socketId }, viewerId, scoresHidden(r, TOTAL))),
   });
-  const broadcast = (r) => io.to(r.code).emit('room:state', publicState(r));
+  // While scores are hidden each seat gets its own copy (only its own score), so nobody can read the others' in the browser.
+  const broadcast = (r) => {
+    if (!scoresHidden(r, TOTAL)) return io.to(r.code).emit('room:state', publicState(r));
+    for (const p of r.players.values()) if (p.socketId) io.to(p.socketId).emit('room:state', publicState(r, p.id));
+  };
 
   /** The deck for one game: the built-in words plus community words with enough votes.
    *  Normal games feature up to 2 community words; practice games deal the creator's trap words first. */
@@ -133,7 +138,7 @@ export function attachRooms(app, server, origin, db) {
       r.phase = 'final'; broadcast(r);
       db.query('UPDATE rooms SET phase=$2 WHERE code=$1', [r.code, 'final']).catch(() => {});
       saveScores(r);
-      setTimeout(() => rooms.delete(r.code), 30 * 60_000);
+      clearTimeout(r.dropTimer); r.dropTimer = setTimeout(() => rooms.delete(r.code), 30 * 60_000);
     } else startRound(r, r.round + 1, LEAD_MS);
   }
 
@@ -235,6 +240,30 @@ export function attachRooms(app, server, origin, db) {
       if (!r || !p || r.phase !== 'question' || p.role !== 'player' || p.choice !== null || !Object.hasOwn(HINT_COST, kind) || p.hints.includes(kind)) return;
       p.hints.push(kind); p.hintsTotal = (p.hintsTotal ?? 0) + 1;
       broadcast(r);
+    });
+    // Rematch: the creator starts a new game at the same table, with the same people and fresh scores.
+    socket.on('room:rematch', ({ code }) => {
+      const r = rooms.get(code); const id = socket.data?.playerId;
+      if (!r || r.phase !== 'final' || r.creatorId !== id) return;
+      clearTimeout(r.dropTimer); clearTimeout(r.timer);
+      Object.assign(r, { phase: 'waiting', round: 0, content: null, correct: -1, deadline: 0, reading: false, heldChat: [], games: (r.games ?? 1) + 1 });
+      for (const p of r.players.values()) {
+        Object.assign(p, { score: 0, choice: null, hints: [], hintsTotal: 0, streak: 0, bestStreak: 0, gain: 0, lostStreak: 0, correct: 0, played: 0, shield: false, bombRound: 0, itemsUsed: 0, lang: null });
+        if (p.role === 'spectator') {
+          p.role = 'player';
+          const s = io.sockets.sockets.get(p.socketId);
+          s?.leave(`${r.code}:spectators`); s?.join(`${r.code}:players`);
+        }
+      }
+      db.query('UPDATE rooms SET phase=$2, round=0 WHERE code=$1', [r.code, 'waiting']).catch(() => {});
+      broadcast(r);
+    });
+    // Emoji reactions: anyone at the table, at most one every 1.2 seconds each.
+    socket.on('room:react', ({ code, emoji }) => {
+      const r = rooms.get(code); const p = r?.players.get(socket.data?.playerId);
+      if (!p || !REACTIONS.includes(emoji) || Date.now() - (p.lastReact ?? 0) < 1200) return;
+      p.lastReact = Date.now();
+      io.to(code).emit('room:react', { id: `${p.lastReact}-${p.id}`, name: p.name, emoji });
     });
     // Items: an ink bomb covers another player's answers for a few seconds; a shield blocks it and bounces it back.
     socket.on('item:bomb', ({ code, targetId }) => {

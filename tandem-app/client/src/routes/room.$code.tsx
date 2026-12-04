@@ -13,7 +13,7 @@ import { PageCard } from "@/components/PageCard";
 import { Deck } from "@/components/Deck";
 import { LINES, speak } from "@/lib/host";
 import { useSettings } from "@/lib/settings";
-import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, type Ink, type Player, type RoomState } from "@/lib/room";
+import { createRoom, useRoom, wordOf, TOTAL_ROUNDS, REACTIONS, type Ink, type Player, type Reaction, type RoomState } from "@/lib/room";
 import type { Word } from "@/lib/words";
 import { playCorrect, playSwoosh, playTick, playWrong, setSfxMuted } from "@/utils/soundEffects.js";
 import { RELATION_LABEL, personalFact } from "@/lib/words";
@@ -66,7 +66,7 @@ function RoomPage() {
   const seat = useSeat(code, s.name);
   const name = seat.name || "Guest";
   const me = useMemo(() => ({ id: seat.id, name, dir: s.dir, role: "player" as const, score: 0, choice: null }), [name, seat.id, s.dir]);
-  const { state, start, next, hostDone, choose, sendChat, takeHint, pickLang, ink, throwBomb, buyShield } = useRoom(code, me);
+  const { state, start, next, hostDone, choose, sendChat, takeHint, pickLang, ink, throwBomb, buyShield, rematch, reactions, react } = useRoom(code, me);
   const meP = state.players.find((p) => p.id === me.id);
   const isSpectator = meP?.role === "spectator";
   useHostVoice(state, me.id, name, hostDone);
@@ -105,8 +105,9 @@ function RoomPage() {
             : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} onPickLang={pickLang} ink={ink} onBomb={throwBomb} onShield={buyShield} />)}
         {state.phase === "reveal" && <NextBar state={state} meId={me.id} onNext={next} />}
         {state.phase !== "final" && !isSpectator && <PlayerChat chat={state.chat} onSend={sendChat} />}
-        {state.phase === "final" && <Final state={state} meId={me.id} />}
+        {state.phase === "final" && <Final state={state} meId={me.id} onRematch={rematch} />}
       </div>
+      {["waiting", "question", "reveal", "final"].includes(state.phase) && <ReactionBar reactions={reactions} onReact={react} />}
     </main>
   );
 }
@@ -585,13 +586,69 @@ function ItemsTray({ state, me, onBomb, onShield }: { state: RoomState; me: Play
   );
 }
 
+/** Play again at the same table: the creator starts it, everyone else is told it's coming. */
+function Rematch({ state, meId, onRematch }: { state: RoomState; meId: string; onRematch: () => void }) {
+  const [sent, setSent] = useState(false);
+  const creator = state.players.find((p) => p.id === state.creatorId)?.name ?? "the room creator";
+  if (state.players.filter((p) => p.online !== false).length < 2) return null;
+  return (
+    <div className="mt-6 flex justify-center">
+      {state.creatorId === meId ? (
+        <button type="button" disabled={sent} onClick={() => { setSent(true); onRematch(); }}
+          className="rounded-xl bg-primary px-8 py-4 text-lg font-bold text-primary-foreground shadow-lg hover:brightness-110 disabled:opacity-60">
+          {sent ? "Setting the table…" : "🔁 Rematch: same table, new cards"}
+        </button>
+      ) : (
+        <p className="glass rounded-xl px-5 py-3 text-sm text-muted-foreground">Want a rematch? {creator} can start one for everyone here.</p>
+      )}
+    </div>
+  );
+}
+
+/** Quick emoji reactions: they float up the screen with the sender's name. Works in any language. */
+function ReactionBar({ reactions, onReact }: { reactions: Reaction[]; onReact: (e: string) => void }) {
+  return (
+    <>
+      <div className="pointer-events-none fixed bottom-24 right-4 z-40 h-80 w-40 md:right-20">
+        <AnimatePresence>
+          {reactions.map((r, i) => (
+            <motion.div key={r.id} initial={{ y: 0, opacity: 0, scale: 0.6 }} animate={{ y: -240, opacity: [0, 1, 1, 0], scale: 1 }} transition={{ duration: 2.5, ease: "easeOut" }}
+              className="absolute bottom-0 flex flex-col items-center" style={{ right: `${(i * 23) % 70}px` }}>
+              <span className="text-4xl drop-shadow">{r.emoji}</span>
+              <span className="rounded-full bg-black/60 px-2 text-[10px] font-semibold text-white">{r.name}</span>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+      <div role="group" aria-label="Send a reaction" className="glass fixed right-2 top-1/2 z-40 flex -translate-y-1/2 flex-col gap-1 rounded-full p-1.5">
+        {REACTIONS.map((e) => (
+          <button key={e} type="button" onClick={() => onReact(e)} aria-label={`React ${e}`}
+            className="rounded-full p-1.5 text-xl transition hover:scale-125 active:scale-90">{e}</button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** Live standings after every card, so everyone knows who's ahead. */
 function Standings({ state, meId }: { state: RoomState; meId: string }) {
   const ranked = state.players.filter((p) => p.role === "player").sort((a, b) => b.score - a.score);
   if (ranked.length < 2) return null;
+  const hidden = ranked.some((p) => p.scoreHidden);
+  const me = ranked.find((p) => p.id === meId);
+  const left = TOTAL_ROUNDS - state.round;
+  if (hidden) return (
+    <div className="glass mx-auto mb-6 max-w-md rounded-2xl p-5 text-center">
+      <p className="font-display text-2xl">🙈 Scores are hidden</p>
+      <p className="mt-1 text-sm text-muted-foreground">{left > 0 ? `${left} card${left === 1 ? "" : "s"} left.` : "Last card played."} Who's winning? Find out at the end.</p>
+      {me && <p className="mt-3 text-sm">Your score: <b className="text-primary">{me.score}</b></p>}
+    </div>
+  );
+  const goingDark = state.hiddenFrom !== undefined && state.round === state.hiddenFrom - 1;
   return (
     <div className="glass mx-auto mb-6 max-w-md rounded-2xl p-4">
       <h3 className="mb-2 text-xs uppercase tracking-[0.3em] text-muted-foreground">Standings</h3>
+      {goingDark && <p className="mb-2 animate-pulse rounded-lg bg-primary/15 px-3 py-2 text-center text-sm font-semibold text-primary">🙈 Last look! Scores go dark for the final {TOTAL_ROUNDS - state.round} cards.</p>}
       <ol className="space-y-1.5">
         {ranked.map((p, i) => (
           <motion.li key={p.id} layout className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${p.id === meId ? "bg-primary/20 ring-1 ring-primary" : "bg-secondary/50"}`}>
@@ -677,7 +734,7 @@ function SpectatorView({ state, meName, onChat }: { state: RoomState; meName: st
   );
 }
 
-function Final({ state, meId }: { state: RoomState; meId: string }) {
+function Final({ state, meId, onRematch }: { state: RoomState; meId: string; onRematch: () => void }) {
   const ranked = [...state.players].sort((a, b) => b.score - a.score);
   const top = ranked[0]?.score ?? 0;
   const me = state.players.find((p) => p.id === meId);
@@ -698,6 +755,7 @@ function Final({ state, meId }: { state: RoomState; meId: string }) {
           </motion.li>
         ))}
       </ol>
+      <Rematch state={state} meId={meId} onRematch={onRematch} />
       <WhatNext dir={me?.dir ?? "zh2ja"} practice={!!state.practice} />
     </motion.div>
   );
