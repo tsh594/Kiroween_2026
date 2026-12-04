@@ -209,7 +209,7 @@ function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: str
   const [open, setOpen] = useState(true);
   useEffect(() => { if (window.innerWidth < 768) setOpen(false); }, []); // on phones the open chat covers the card and answers
   const [msg, setMsg] = useState("");
-  const list = chat.filter((c) => c.channel !== "spectators");
+  const list = chat;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [list.length, open]);
   return (
@@ -222,7 +222,7 @@ function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: str
         <div className="px-4 pb-4">
           <div className="h-40 space-y-1.5 overflow-y-auto text-sm">
             {list.length === 0 && <p className="text-muted-foreground">Say hi to the other players.</p>}
-            {list.map((c) => <p key={c.id}><b className="text-primary">{c.name}:</b> {c.text}</p>)}
+            {list.map((c) => <p key={c.id}><b className="text-primary">{c.name}:</b>{c.channel === "spectators" && <span className="text-xs text-muted-foreground"> (watching)</span>} {c.text}</p>)}
             <div ref={end} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); if (msg.trim()) { onSend(msg.trim()); setMsg(""); } }} className="mt-2 flex gap-2">
@@ -530,9 +530,9 @@ function SpectatorView({ state, meName, onChat }: { state: RoomState; meName: st
       side={
         <aside className="glass flex h-80 w-full flex-col rounded-2xl p-4 lg:h-[calc(100vh-110px)] lg:w-80">
           <h3 className="text-2xl font-bold">Spectator lounge</h3>
-          <p className="text-xs text-muted-foreground">Only watchers see this chat. You'll join as a player next round.</p>
+          <p className="text-xs text-muted-foreground">Everyone at the table sees this chat. You'll join as a player next round.</p>
           <div className="mt-3 flex-1 space-y-2 overflow-y-auto text-sm">
-            {state.chat.filter((c) => c.channel !== "players").map((c) => <p key={c.id}><b className="text-primary">{c.name}:</b> {c.text}</p>)}
+            {state.chat.map((c) => <p key={c.id}><b className="text-primary">{c.name}:</b> {c.text}</p>)}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); if (msg.trim()) { onChat(msg.trim()); setMsg(""); } }} className="mt-2 flex gap-2">
             <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Say something…" className="flex-1 rounded-lg border border-input bg-background/60 px-3 py-2 text-sm" />

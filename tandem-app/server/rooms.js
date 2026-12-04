@@ -175,8 +175,8 @@ export function attachRooms(app, server, origin, db) {
       const channel = chatChannel(p);
       socket.join(`${code}:${channel}`);
       broadcast(r);
-      // Earlier messages from this player's own chat (spectators never see player chat, and vice versa).
-      const { rows } = await db.query('SELECT id, name, text, channel FROM room_messages WHERE room_code=$1 AND channel=$2 ORDER BY id DESC LIMIT 50', [code, channel]).catch(() => ({ rows: [] }));
+      // Earlier messages from everyone at the table (players and watchers share one chat).
+      const { rows } = await db.query('SELECT id, name, text, channel FROM room_messages WHERE room_code=$1 ORDER BY id DESC LIMIT 50', [code]).catch(() => ({ rows: [] }));
       socket.emit('chat:history', rows.reverse().map((m) => ({ ...m, id: String(m.id) })));
     });
     socket.on('round:start', async ({ code }) => {
@@ -227,14 +227,14 @@ export function attachRooms(app, server, origin, db) {
       p.hints.push(kind); p.hintsTotal = (p.hintsTotal ?? 0) + 1;
       broadcast(r);
     });
-    // Players and spectators each have their own chat; neither sees the other's.
+    // One chat for the whole table; a message carries its channel so the client can mark watchers.
     socket.on('chat:send', ({ code, text }) => {
       const r = rooms.get(code); const p = r?.players.get(socket.data.playerId);
       const clean = String(text ?? '').trim().slice(0, 300);
       if (!p || !clean) return;
       const channel = chatChannel(p);
       const msg = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: p.name, text: clean, channel };
-      io.to(`${code}:${channel}`).emit('chat:message', msg);
+      io.to(code).emit('chat:message', msg);
       db.query('INSERT INTO room_messages(room_code,channel,name,text) VALUES($1,$2,$3,$4)', [code, channel, p.name, clean]).catch(() => {});
     });
   });
