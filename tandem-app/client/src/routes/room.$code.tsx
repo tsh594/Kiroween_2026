@@ -7,6 +7,7 @@ import { Spinner } from "@/components/Spinner";
 import { useAuth } from "@/lib/auth";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { HandPointer } from "@/components/HandPointer";
 import { Cinematic, RevealFlare } from "@/components/Cinematic";
 import { PageCard } from "@/components/PageCard";
@@ -66,7 +67,7 @@ function RoomPage() {
   const seat = useSeat(code, s.name);
   const name = seat.name || "Guest";
   const me = useMemo(() => ({ id: seat.id, name, dir: s.dir, role: "player" as const, score: 0, choice: null }), [name, seat.id, s.dir]);
-  const { state, start, next, hostDone, choose, sendChat, takeHint, pickLang, ink, throwBomb, buyShield, rematch, reactions, react } = useRoom(code, me);
+  const { state, start, next, hostDone, choose, sendChat, takeHint, ink, throwBomb, buyShield, rematch, reactions, react } = useRoom(code, me);
   const meP = state.players.find((p) => p.id === me.id);
   const isSpectator = meP?.role === "spectator";
   useHostVoice(state, me.id, name, hostDone);
@@ -95,14 +96,15 @@ function RoomPage() {
       </header>
       )}
 
-      <div className="relative z-10">
+      {/* Bottom padding below lg so the chat tab and reaction button never sit over the last answers. */}
+      <div className="relative z-10 pb-24 lg:pb-0">
         {state.phase === "connecting" && <Notice title="Waking up the game server…" body="Free servers can take up to a minute to wake up." spinner />}
         {state.phase === "missing" && <Notice title="Room not found" body="Check the code with your friend, or create a new room." link />}
         {state.phase === "waiting" && <Waiting state={state} onStart={start} isCreator={state.creatorId === me.id} />}
         {(state.phase === "question" || state.phase === "reveal") &&
           (isSpectator
             ? <SpectatorView state={state} meName={name} onChat={sendChat} />
-            : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} onPickLang={pickLang} ink={ink} onBomb={throwBomb} onShield={buyShield} />)}
+            : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} ink={ink} onBomb={throwBomb} onShield={buyShield} />)}
         {state.phase === "reveal" && <NextBar state={state} meId={me.id} onNext={next} />}
         {state.phase !== "final" && !isSpectator && <PlayerChat chat={state.chat} onSend={sendChat} />}
         {state.phase === "final" && <Final state={state} meId={me.id} onRematch={rematch} />}
@@ -119,17 +121,6 @@ function useHostVoice(state: RoomState, meId: string, name: string, hostDone: (r
   const meP = state.players.find((p) => p.id === meId);
   const prevRole = useRef<string | undefined>(undefined);
   const warned = useRef<string>("");
-  const spokenView = useRef<{ round: number; view: string }>({ round: 0, view: "" });
-
-  // A "know neither" player who switches language before answering hears the question again in the new language.
-  useEffect(() => {
-    if (state.phase !== "question" || meP?.role !== "player" || meP.dir !== "en" || meP.choice !== null || state.options.length !== 4) return;
-    const v = state.view ?? "ja";
-    if (spokenView.current.round !== state.round || spokenView.current.view === v) return;
-    spokenView.current = { round: state.round, view: v };
-    const w = wordOf(state);
-    say(L.question(v === "zh" ? w.zhForm : w.form, state.options));
-  }, [state.view]);
 
   useEffect(() => {
     if (!meP) return;
@@ -143,7 +134,6 @@ function useHostVoice(state: RoomState, meId: string, name: string, hostDone: (r
       const w = wordOf(state);
       const round = state.round;
       // The countdown only starts once this host has finished reading (the server caps the wait).
-      spokenView.current = { round, view: state.view ?? "ja" };
       say(`${L.round(round)} ${L.question(state.view === "zh" ? w.zhForm : w.form, state.options)}`).finally(() => hostDone(round));
     } else if (state.phase === "question") {
       hostDone(state.round);
@@ -229,14 +219,21 @@ function EmojiPicker({ onPick }: { onPick: (e: string) => void }) {
 
 function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: string) => void }) {
   const [open, setOpen] = useState(true);
-  useEffect(() => { if (window.innerWidth < 768) setOpen(false); }, []); // on phones the open chat covers the card and answers
+  useEffect(() => { if (window.innerWidth < 1024) setOpen(false); }, []); // on phones and tablets the open chat covers the answers and clues
   const [msg, setMsg] = useState("");
   const list = chat;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [list.length, open]);
   return (
-    <aside className="glass fixed bottom-4 left-4 z-30 w-[min(20rem,calc(100vw-2rem))] rounded-2xl">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between px-4 py-3 text-left">
+    <aside className={`glass fixed bottom-4 left-4 z-30 ${open ? "w-[min(20rem,calc(100vw-2rem))] rounded-2xl" : "w-auto rounded-full md:rounded-2xl"}`}>
+      {/* Closed on a phone it is a small round 💬 button, so it doesn't cover the answers. */}
+      {!open && (
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Show table chat (${list.length} messages)`}
+          className="relative flex h-12 w-12 items-center justify-center text-2xl md:hidden">
+          💬{list.length > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{list.length}</span>}
+        </button>
+      )}
+      <button type="button" onClick={() => setOpen(!open)} className={`w-full items-center justify-between gap-4 px-4 py-3 text-left ${open ? "flex" : "hidden md:flex"}`}>
         <span className="font-bold">Table chat</span>
         <span className="text-xs text-muted-foreground">{open ? "Hide" : `Show (${list.length})`}</span>
       </button>
@@ -261,14 +258,14 @@ function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: str
 function Waiting({ state, onStart, isCreator }: { state: RoomState; onStart: () => void; isCreator: boolean }) {
   const [sent, setSent] = useState(false); // one click deals; the button stays off until the cards arrive
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto mt-16 max-w-xl text-center">
-      <h2 className="text-5xl font-bold">The table is set</h2>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto mt-10 max-w-xl px-4 text-center sm:mt-16">
+      <h2 className="text-4xl font-bold sm:text-5xl">The table is set</h2>
       <p className="mt-3 text-muted-foreground">Share code <b className="tracking-widest text-primary">{state.code}</b> so friends can join.</p>
       <CopyLink code={state.code} />
-      <div className="glass mx-auto mt-8 grid grid-cols-2 gap-3 rounded-2xl p-6">
+      <div className="glass mx-auto mt-8 grid grid-cols-2 gap-3 rounded-2xl p-4 sm:p-6">
         {state.players.map((p, i) => (
           <motion.div key={p.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.15 }}
-            className={`rounded-xl bg-secondary/60 px-4 py-3 text-left ${p.online === false ? "opacity-50" : ""}`}>🎴 {p.name}<Left p={p} /></motion.div>
+            className={`min-w-0 truncate rounded-xl bg-secondary/60 px-3 py-3 text-left sm:px-4 ${p.online === false ? "opacity-50" : ""}`}>🎴 {p.name}<Left p={p} /></motion.div>
         ))}
       </div>
       {isCreator ? (
@@ -451,7 +448,7 @@ function Stage({ state, meId, meName, children, side, aiRound = 0 }: { state: Ro
   );
 }
 
-function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang, ink, onBomb, onShield }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void; onPickLang: (l: "ja" | "zh") => void; ink: Ink; onBomb: (targetId: string) => void; onShield: () => void }) {
+function PlayerView({ state, meId, meName, onChoose, onHint, ink, onBomb, onShield }: { state: RoomState; meId: string; meName: string; onChoose: (i: number) => void; onHint: (k: HintKind) => void; ink: Ink; onBomb: (targetId: string) => void; onShield: () => void }) {
   const meP = state.players.find((p) => p.id === meId);
   const mine = meP?.choice ?? null;
   // The AI Hint starts on this device at once (so Gemini Nano works offline); the charge goes to the server
@@ -462,28 +459,20 @@ function PlayerView({ state, meId, meName, onChoose, onHint, onPickLang, ink, on
   const hint = (k: HintKind) => { playClue(); onHint(k); if (k === "ai") setAiRound(state.round); };
   const reveal = state.phase === "reveal";
   const gone = used.includes("eliminate") && !reveal ? (state.drop ?? eliminated(state.code, state.round, state.correct)) : [];
+  // Phones show the answers in a 2×2 grid: keep the tilt and lift small so cards never overlap or get mis-tapped.
+  const narrow = useIsMobile();
   return (
     <Stage state={state} meId={meId} meName={meName} aiRound={aiRound}>
-      {meP?.dir === "en" && !reveal && (
-        <div role="group" aria-label="Which language do you want to guess?" className="mx-auto mt-6 flex justify-center gap-2">
-          {(["ja", "zh"] as const).map((l) => (
-            <button key={l} type="button" aria-pressed={state.view === l} disabled={mine !== null} onClick={() => onPickLang(l)}
-              className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition disabled:cursor-not-allowed ${state.view === l ? "border-primary bg-primary/20 text-primary" : "border-input hover:bg-secondary disabled:opacity-40"}`}>
-              {l === "ja" ? "Guess the Japanese meaning" : "Guess the Chinese meaning"}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="relative mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4">
         <AnimatePresence>{ink && !reveal && <InkSplat key={ink.key} ink={ink} />}</AnimatePresence>
         {state.options.map((opt, i) => {
-          const rot = (i - 1.5) * 6;
+          const rot = (i - 1.5) * (narrow ? 1.5 : 6);
           const isRight = reveal && i === state.correct;
           const isWrongPick = reveal && mine === i && i !== state.correct;
           return (
             <motion.button key={`${state.round}-${i}`} onClick={() => onChoose(i)} disabled={mine !== null || reveal || gone.includes(i)}
               initial={{ y: 200, opacity: 0, rotate: 0 }}
-              animate={{ y: mine === i ? -30 : Math.abs(i - 1.5) * 10, opacity: gone.includes(i) ? 0.15 : 1, filter: gone.includes(i) ? "grayscale(1) blur(1px)" : "none", rotate: rot, scale: isRight ? 1.08 : 1 }}
+              animate={{ y: mine === i ? (narrow ? -6 : -30) : narrow ? 0 : Math.abs(i - 1.5) * 10, opacity: gone.includes(i) ? 0.15 : 1, filter: gone.includes(i) ? "grayscale(1) blur(1px)" : "none", rotate: rot, scale: isRight ? 1.08 : 1 }}
               whileHover={mine === null && !reveal && !gone.includes(i) ? { y: -24, rotate: rot / 2, scale: 1.05 } : {}}
               transition={{ delay: 0.9 + i * 0.1, type: "spring", stiffness: 200, damping: 18 }}
               className={`paper-card relative flex h-32 w-full max-w-40 flex-col items-center justify-center overflow-hidden rounded-xl px-3 pb-3 pt-8 text-center sm:h-36 md:h-44 md:w-36 md:px-4 lg:h-48 lg:w-40
@@ -636,6 +625,11 @@ function Rematch({ state, meId, onRematch }: { state: RoomState; meId: string; o
 
 /** Quick emoji reactions: they float up the screen with the sender's name. Works in any language. */
 function ReactionBar({ reactions, onReact }: { reactions: Reaction[]; onReact: (e: string) => void }) {
+  const [open, setOpen] = useState(false); // phones: the reactions stay folded behind one button
+  const buttons = REACTIONS.map((e) => (
+    <button key={e} type="button" onClick={() => onReact(e)} aria-label={`React ${e}`}
+      className="rounded-full p-1.5 text-xl transition hover:scale-125 active:scale-90">{e}</button>
+  ));
   return (
     <>
       <div className="pointer-events-none fixed bottom-24 right-4 z-40 h-80 w-40 md:right-20">
@@ -649,11 +643,14 @@ function ReactionBar({ reactions, onReact }: { reactions: Reaction[]; onReact: (
           ))}
         </AnimatePresence>
       </div>
-      <div role="group" aria-label="Send a reaction" className="glass fixed right-2 top-1/2 z-40 flex -translate-y-1/2 flex-col gap-1 rounded-full p-1.5">
-        {REACTIONS.map((e) => (
-          <button key={e} type="button" onClick={() => onReact(e)} aria-label={`React ${e}`}
-            className="rounded-full p-1.5 text-xl transition hover:scale-125 active:scale-90">{e}</button>
-        ))}
+      <div role="group" aria-label="Send a reaction" className="glass fixed right-2 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 rounded-full p-1.5 md:flex">
+        {buttons}
+      </div>
+      {/* Phones: one button at the bottom right, so the bar never covers the word card or the answers. */}
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-center gap-2 md:hidden">
+        {open && <div role="group" aria-label="Send a reaction" className="glass flex flex-col gap-1 rounded-full p-1.5">{buttons}</div>}
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close reactions" : "Open reactions"} aria-expanded={open}
+          className="glass flex h-12 w-12 items-center justify-center rounded-full text-2xl">{open ? "✕" : "😀"}</button>
       </div>
     </>
   );

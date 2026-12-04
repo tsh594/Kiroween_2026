@@ -40,7 +40,7 @@ export type RoomState = {
   drop?: number[] | undefined;
   /** Chinese-meaning option set (Japanese speakers guessing Chinese). */
   zh?: OptionSet | undefined;
-  /** Which language this player is guessing on the current card ("know neither" players pick one per card). */
+  /** Which language this player is guessing on the current card ("know neither" players get a random one per card). */
   view?: "ja" | "zh" | undefined;
   /** Words dealt this game, for the similarity meter. */
   seen?: Word[] | undefined;
@@ -169,18 +169,15 @@ export function useRoom(code: string, me: Player) {
     };
   }, [code, me.id]);
 
-  // "Know neither" players choose the language to guess on each card (back to Japanese on the next card).
-  const [pick, setPick] = useState<{ round: number; lang: "ja" | "zh" }>({ round: 0, lang: "ja" });
-  const pickLang: "ja" | "zh" = pick.round === state.round ? pick.lang : "ja";
+  // "Know neither" players get a random language on each card; the server picks it when it deals.
   const mineP = state.players.find((p) => p.id === me.id);
   const dir = me.dir ?? "zh2ja";
-  const view: "ja" | "zh" = dir === "ja2zh" ? "zh" : dir === "en" ? (mineP?.lang ?? pickLang) : "ja";
+  const view: "ja" | "zh" = dir === "ja2zh" ? "zh" : dir === "en" ? (mineP?.lang ?? "ja") : "ja";
 
   // Show this player the choices for the language they are guessing.
   const set = state.zh ? setFor({ options: state.options, correct: state.correct, drop: state.drop ?? [], zh: state.zh }, view === "zh" ? "ja2zh" : "zh2ja") : null;
   return {
     view,
-    pickLang: (lang: "ja" | "zh") => setPick({ round: state.round, lang }),
     state: set ? { ...state, view, options: set.options, correct: set.correct, drop: set.drop } : { ...state, view },
     start: () => sock.current?.emit("round:start", { code }),
     next: () => sock.current?.emit("round:next", { code }),

@@ -91,6 +91,9 @@ export function attachRooms(app, server, origin, db) {
         const s = io.sockets.sockets.get(p.socketId);
         s?.leave(`${r.code}:spectators`); s?.join(`${r.code}:players`);
       }
+      // "Know neither" players get a random language on each card. They can't switch, because comparing
+      // the Japanese and Chinese answer lists would give the answer away.
+      if (p.dir === 'en') p.lang = Math.random() < 0.5 ? 'ja' : 'zh';
     }
     broadcast(r);
     clearTimeout(r.timer);
@@ -230,7 +233,7 @@ export function attachRooms(app, server, origin, db) {
       const r = rooms.get(code); const p = r?.players.get(socket.data.playerId);
       if (!r || !p || r.phase !== 'question' || p.role !== 'player' || p.choice !== null) return;
       p.choice = Math.max(0, Math.min(3, Number(choice) | 0));
-      if (p.dir === 'en') p.lang = lang === 'zh' ? 'zh' : 'ja'; // which language this player guessed on this card
+      if (p.dir === 'en' && !p.lang) p.lang = lang === 'zh' ? 'zh' : 'ja'; // the deal already picked it; this only covers an old client
       db.query('INSERT INTO round_answers(room_code,round,player_key,choice,correct,hints_used) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING', [code, r.round, p.id, p.choice, p.choice === rightFor(r, p), p.hints]).catch(() => {});
       broadcast(r);
       if (everyoneAnswered(r)) { clearTimeout(r.timer); endRound(r); }

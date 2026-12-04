@@ -79,5 +79,5 @@ export function practiceDeck(traps, pool, total, rand = Math.random) {
 export function allRead(r) { return [...r.players.values()].filter((p) => p.socketId && p.role === 'player').every((p) => r.done?.has(p.id)); }
 
 // Which option is right for this player. Japanese speakers guessing Chinese are scored against the Chinese meaning;
-// "know neither" players choose a language on each card (p.lang).
+// "know neither" players get a random language on each card (p.lang, set when the card is dealt).
 export const rightFor = (r, p) => (p.dir === 'ja2zh' || (p.dir === 'en' && p.lang === 'zh') ? r.content?.zh.correct : r.correct);
