@@ -193,7 +193,11 @@ export async function verifyAndEnrichWord(
   extraExclude: string[] = []
 ): Promise<AiResult<EnrichedWord>> {
   const start = performance.now();
-  const cloudModel = getGenerativeModel(ai, { mode: InferenceMode.ONLY_IN_CLOUD });
+  // Ask Gemini for strict JSON: without this it sometimes returns malformed JSON and Auto-Fill fails.
+  const cloudModel = getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: { model: "gemini-3.5-flash-lite", generationConfig: { responseMimeType: "application/json" } },
+  });
   const trimmed = form.trim();
 
   if (trimmed) {
