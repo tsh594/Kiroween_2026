@@ -37,9 +37,11 @@ export type InferenceSource = "on-device" | "cloud";
 export type AiResult<T> = { data: T; source: InferenceSource; ms: number };
 
 type ChromeLanguageModelSession = { prompt: (input: string) => Promise<string>; destroy?: () => void };
+/** Chrome asks every Prompt API call to declare its output language; all our prompts ask for English output. */
+const LM_OPTIONS = { expectedOutputs: [{ type: "text", languages: ["en"] }] };
 type ChromeLanguageModelAPI = {
-  availability: () => Promise<string>;
-  create: () => Promise<ChromeLanguageModelSession>;
+  availability: (options?: typeof LM_OPTIONS) => Promise<string>;
+  create: (options?: typeof LM_OPTIONS) => Promise<ChromeLanguageModelSession>;
 };
 
 function getOnDeviceAPI(): ChromeLanguageModelAPI | null {
@@ -59,8 +61,8 @@ async function getOrCreateSession(): Promise<ChromeLanguageModelSession | null> 
     sessionPromise = (async () => {
       try {
         const lm = getOnDeviceAPI();
-        if (!lm || (await lm.availability()) !== "available") return null;
-        cachedSession = await lm.create();
+        if (!lm || (await lm.availability(LM_OPTIONS)) !== "available") return null;
+        cachedSession = await lm.create(LM_OPTIONS);
         await cachedSession.prompt("Hi");
         return cachedSession;
       } catch {
