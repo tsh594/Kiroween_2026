@@ -206,6 +206,27 @@ function useSecondsLeft(deadline: number) {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
+const CHAT_EMOJI = ["😀", "😂", "🤣", "😅", "😊", "😍", "😎", "🤔", "😮", "😱", "😭", "😡", "🥳", "🤯", "😴", "🙈", "👍", "👎", "👏", "🙏", "💪", "🔥", "💯", "🎉", "❤️", "💔", "✨", "💣", "🛡️", "🏆", "🍀", "🀄"];
+
+/** An emoji button for the chat box: pick one and it is added to your message. */
+function EmojiPicker({ onPick }: { onPick: (e: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-label="Add an emoji" aria-expanded={open}
+        className="rounded-lg border border-input px-2 text-lg leading-none hover:bg-secondary">😊</button>
+      {open && (
+        <div role="dialog" aria-label="Emoji" className="absolute bottom-full left-0 z-50 mb-2 grid w-64 border border-border bg-background/95 backdrop-blur grid-cols-8 gap-0.5 rounded-xl p-2 shadow-xl">
+          {CHAT_EMOJI.map((e) => (
+            <button key={e} type="button" onClick={() => { onPick(e); setOpen(false); }} aria-label={e}
+              className="rounded-md p-1 text-xl transition hover:scale-125 hover:bg-secondary">{e}</button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: string) => void }) {
   const [open, setOpen] = useState(true);
   useEffect(() => { if (window.innerWidth < 768) setOpen(false); }, []); // on phones the open chat covers the card and answers
@@ -226,7 +247,8 @@ function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: str
             {list.map((c) => <p key={c.id}><b className="text-primary">{c.name}:</b>{c.channel === "spectators" && <span className="text-xs text-muted-foreground"> (watching)</span>} {c.text}</p>)}
             <div ref={end} />
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (msg.trim()) { onSend(msg.trim()); setMsg(""); } }} className="mt-2 flex gap-2">
+          <form onSubmit={(e) => { e.preventDefault(); if (msg.trim()) { onSend(msg.trim()); setMsg(""); } }} className="relative mt-2 flex gap-2">
+            <EmojiPicker onPick={(e) => setMsg((m) => (m + e).slice(0, 300))} />
             <input value={msg} maxLength={300} onChange={(e) => setMsg(e.target.value)} placeholder="Message players…" className="min-w-0 flex-1 rounded-lg border border-input bg-background/60 px-3 py-2 text-sm" />
             <button className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Send</button>
           </form>
@@ -709,8 +731,9 @@ function SpectatorView({ state, meName, onChat }: { state: RoomState; meName: st
           <div className="mt-3 flex-1 space-y-2 overflow-y-auto text-sm">
             {state.chat.map((c) => <p key={c.id}><b className="text-primary">{c.name}:</b> {c.text}</p>)}
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (msg.trim()) { onChat(msg.trim()); setMsg(""); } }} className="mt-2 flex gap-2">
-            <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Say something…" className="flex-1 rounded-lg border border-input bg-background/60 px-3 py-2 text-sm" />
+          <form onSubmit={(e) => { e.preventDefault(); if (msg.trim()) { onChat(msg.trim()); setMsg(""); } }} className="relative mt-2 flex gap-2">
+            <EmojiPicker onPick={(e) => setMsg((m) => (m + e).slice(0, 300))} />
+            <input value={msg} maxLength={300} onChange={(e) => setMsg(e.target.value)} placeholder="Say something…" className="min-w-0 flex-1 rounded-lg border border-input bg-background/60 px-3 py-2 text-sm" />
             <button className="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Send</button>
           </form>
         </aside>
