@@ -110,7 +110,7 @@ function Index() {
             </button>
             <form onSubmit={join} className="flex gap-2">
               <input value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))} placeholder="Friend's room code" maxLength={8} disabled={!!busy} aria-label="Room code"
-                className="w-0 min-w-0 flex-1 rounded-xl border border-input bg-background/60 px-4 py-3 uppercase tracking-widest outline-none" />
+                className="w-0 min-w-0 flex-1 rounded-xl border border-input bg-background/60 px-4 py-3 uppercase tracking-widest outline-none placeholder:normal-case placeholder:tracking-normal" />
               <button type="submit" disabled={!ready || !!busy || !hasServer || code.trim().length < 3}
                 className="shrink-0 rounded-xl border border-primary px-6 font-semibold text-primary disabled:opacity-40">{busy === "join" ? "Joining…" : "Join"}</button>
             </form>

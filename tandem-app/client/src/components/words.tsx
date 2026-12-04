@@ -159,6 +159,11 @@ export function WordForm({ initial, submitLabel, onSubmit, onCancel }: {
               >
                 {aiFilling ? "Generating in Cloud…" : "☁️ Auto-Fill & Verify with AI"}
               </button>
+              <p className="text-xs text-muted-foreground">
+                {f.form.trim()
+                  ? "AI checks this word and fills in the rest."
+                  : `Leave this empty and AI finds a new ${RELATION_LABEL[f.relation].toLowerCase()} for you. Works for false, half and true friends.`}
+              </p>
             </div>
           </Field>
           <Field label="Chinese form (optional)" error={errors["zh_form"]} hint="Only if simplified Chinese differs, e.g. 汽车">

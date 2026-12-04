@@ -3,6 +3,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Phones held sideways: very short screens get a side-by-side card and answers. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
 
 @theme inline {
   --font-display: "Cormorant Garamond", "Noto Serif JP", serif;

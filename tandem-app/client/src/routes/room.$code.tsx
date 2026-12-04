@@ -70,6 +70,8 @@ function RoomPage() {
   const { state, start, next, hostDone, choose, sendChat, takeHint, ink, throwBomb, buyShield, rematch, reactions, react } = useRoom(code, me);
   const meP = state.players.find((p) => p.id === me.id);
   const isSpectator = meP?.role === "spectator";
+  const [chatOpen, setChatOpen] = useChatOpen();
+  const showChat = state.phase !== "final" && state.phase !== "connecting" && state.phase !== "missing" && !isSpectator;
   useHostVoice(state, me.id, name, hostDone);
   useSoundEffects(state, me.id);
 
@@ -96,8 +98,9 @@ function RoomPage() {
       </header>
       )}
 
-      {/* Bottom padding below lg so the chat tab and reaction button never sit over the last answers. */}
-      <div className="relative z-10 pb-24 lg:pb-0">
+      {/* Bottom padding below lg so the chat tab and reaction button never sit over the last answers.
+          On wide screens the table moves right while the chat is open, so the chat never covers an answer. */}
+      <div className={`relative z-10 pb-24 lg:pb-0 ${chatOpen && showChat ? "xl:pl-[22rem]" : ""}`}>
         {state.phase === "connecting" && <Notice title="Waking up the game server…" body="Free servers can take up to a minute to wake up." spinner />}
         {state.phase === "missing" && <Notice title="Room not found" body="Check the code with your friend, or create a new room." link />}
         {state.phase === "waiting" && <Waiting state={state} onStart={start} isCreator={state.creatorId === me.id} />}
@@ -106,7 +109,7 @@ function RoomPage() {
             ? <SpectatorView state={state} meName={name} onChat={sendChat} />
             : <PlayerView state={state} meId={me.id} meName={name} onChoose={choose} onHint={takeHint} ink={ink} onBomb={throwBomb} onShield={buyShield} />)}
         {state.phase === "reveal" && <NextBar state={state} meId={me.id} onNext={next} />}
-        {state.phase !== "final" && !isSpectator && <PlayerChat chat={state.chat} onSend={sendChat} />}
+        {showChat && <PlayerChat chat={state.chat} onSend={sendChat} open={chatOpen} setOpen={setChatOpen} />}
         {state.phase === "final" && <Final state={state} meId={me.id} onRematch={rematch} />}
       </div>
       {["waiting", "question", "reveal", "final"].includes(state.phase) && <ReactionBar reactions={reactions} onReact={react} />}
@@ -217,23 +220,40 @@ function EmojiPicker({ onPick }: { onPick: (e: string) => void }) {
   );
 }
 
-function PlayerChat({ chat, onSend }: { chat: RoomState["chat"]; onSend: (t: string) => void }) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => { if (window.innerWidth < 1024) setOpen(false); }, []); // on phones and tablets the open chat covers the answers and clues
+/** A phone held sideways (matches the `short:` CSS variant). */
+function useShortScreen() {
+  const [short, setShort] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(orientation: landscape) and (max-height: 500px)");
+    const on = () => setShort(mq.matches);
+    on(); mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return short;
+}
+
+/** Whether the table chat is open. It starts open only on wide screens, where the table moves aside for it. */
+function useChatOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (window.innerWidth >= 1280) setOpen(true); }, []);
+  return [open, setOpen] as const;
+}
+
+function PlayerChat({ chat, onSend, open, setOpen }: { chat: RoomState["chat"]; onSend: (t: string) => void; open: boolean; setOpen: (o: boolean) => void }) {
   const [msg, setMsg] = useState("");
   const list = chat;
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [list.length, open]);
   return (
-    <aside className={`glass fixed bottom-4 left-4 z-30 ${open ? "w-[min(20rem,calc(100vw-2rem))] rounded-2xl" : "w-auto rounded-full md:rounded-2xl"}`}>
+    <aside className={`glass fixed bottom-4 left-4 z-30 ${open ? "w-[min(20rem,calc(100vw-2rem))] rounded-2xl" : "w-auto rounded-full md:rounded-2xl short:rounded-full!"}`}>
       {/* Closed on a phone it is a small round 💬 button, so it doesn't cover the answers. */}
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-label={`Show table chat (${list.length} messages)`}
-          className="relative flex h-12 w-12 items-center justify-center text-2xl md:hidden">
+          className="relative flex h-12 w-12 items-center justify-center text-2xl md:hidden short:flex!">
           💬{list.length > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{list.length}</span>}
         </button>
       )}
-      <button type="button" onClick={() => setOpen(!open)} className={`w-full items-center justify-between gap-4 px-4 py-3 text-left ${open ? "flex" : "hidden md:flex"}`}>
+      <button type="button" onClick={() => setOpen(!open)} className={`w-full items-center justify-between gap-4 px-4 py-3 text-left ${open ? "flex" : "hidden md:flex short:hidden!"}`}>
         <span className="font-bold">Table chat</span>
         <span className="text-xs text-muted-foreground">{open ? "Hide" : `Show (${list.length})`}</span>
       </button>
@@ -432,16 +452,17 @@ function Stage({ state, meId, meName, children, side, aiRound = 0 }: { state: Ro
   useEffect(() => { setFlipped(false); const t = setTimeout(() => setFlipped(true), 500); return () => clearTimeout(t); }, [state.round]);
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row">
-      <div className="min-w-0 flex-1">
-        <div className="camera-drift flex items-start justify-center gap-4 pt-4 md:gap-10" style={{ transformOrigin: "50% 100%" }}>
-          <div className="hidden md:block"><Deck round={state.round} /></div>
+      {/* Phones held sideways ("short"): word card on the left, answers on the right, so both fit on one screen. */}
+      <div className="min-w-0 flex-1 short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-start short:gap-4">
+        <div className="camera-drift flex items-start justify-center gap-4 pt-4 md:gap-10 short:sticky short:top-2 short:gap-2" style={{ transformOrigin: "50% 100%" }}>
+          <div className="hidden md:block short:hidden!"><Deck round={state.round} /></div>
           <motion.div key={state.round} initial={{ x: -260, y: -40, rotate: -12, opacity: 0 }} animate={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
             transition={{ duration: 0.6, ease: "easeOut" }}>
-            <PageCard flipped={flipped} className="h-[min(360px,62vh)] w-[min(270px,72vw)] md:h-[420px] md:w-[320px]" front={null} back={<WordFace state={state} meId={meId} meName={meName} aiRound={aiRound} />} />
+            <PageCard flipped={flipped} className="h-[min(360px,62vh)] w-[min(270px,72vw)] md:h-[420px] md:w-[320px] short:h-[min(340px,calc(100vh-24px))]! short:w-[250px]!" front={null} back={<WordFace state={state} meId={meId} meName={meName} aiRound={aiRound} />} />
           </motion.div>
           <Timer deadline={state.deadline} reveal={state.phase === "reveal"} reading={!!state.reading} />
         </div>
-        {children}
+        <div className="min-w-0">{children}</div>
       </div>
       {side}
     </div>
@@ -460,10 +481,11 @@ function PlayerView({ state, meId, meName, onChoose, onHint, ink, onBomb, onShie
   const reveal = state.phase === "reveal";
   const gone = used.includes("eliminate") && !reveal ? (state.drop ?? eliminated(state.code, state.round, state.correct)) : [];
   // Phones show the answers in a 2×2 grid: keep the tilt and lift small so cards never overlap or get mis-tapped.
-  const narrow = useIsMobile();
+  const mobile = useIsMobile(), short = useShortScreen(); // both hooks always run
+  const narrow = mobile || short;
   return (
     <Stage state={state} meId={meId} meName={meName} aiRound={aiRound}>
-      <div className="relative mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4">
+      <div className="relative mx-auto mt-8 grid w-full max-w-sm grid-cols-2 justify-items-center gap-3 pb-8 [perspective:1200px] md:flex md:max-w-none md:justify-center md:gap-4 short:mt-4 short:grid! short:max-w-md! short:gap-3! short:pb-4">
         <AnimatePresence>{ink && !reveal && <InkSplat key={ink.key} ink={ink} />}</AnimatePresence>
         {state.options.map((opt, i) => {
           const rot = (i - 1.5) * (narrow ? 1.5 : 6);
@@ -475,7 +497,7 @@ function PlayerView({ state, meId, meName, onChoose, onHint, ink, onBomb, onShie
               animate={{ y: mine === i ? (narrow ? -6 : -30) : narrow ? 0 : Math.abs(i - 1.5) * 10, opacity: gone.includes(i) ? 0.15 : 1, filter: gone.includes(i) ? "grayscale(1) blur(1px)" : "none", rotate: rot, scale: isRight ? 1.08 : 1 }}
               whileHover={mine === null && !reveal && !gone.includes(i) ? { y: -24, rotate: rot / 2, scale: 1.05 } : {}}
               transition={{ delay: 0.9 + i * 0.1, type: "spring", stiffness: 200, damping: 18 }}
-              className={`paper-card relative flex h-32 w-full max-w-40 flex-col items-center justify-center overflow-hidden rounded-xl px-3 pb-3 pt-8 text-center sm:h-36 md:h-44 md:w-36 md:px-4 lg:h-48 lg:w-40
+              className={`paper-card relative flex h-32 w-full max-w-40 flex-col items-center justify-center overflow-hidden rounded-xl px-3 pb-3 pt-8 text-center sm:h-36 md:h-44 md:w-36 md:px-4 lg:h-48 lg:w-40 short:h-28! short:w-full! short:max-w-52!
                 ${isRight ? "ring-4 ring-success" : ""} ${isWrongPick ? "ring-4 ring-destructive" : ""} ${mine === i && !reveal ? "ring-4 ring-primary" : ""}`}>
               <span className="absolute left-3 top-2 font-display text-2xl font-bold opacity-60">{LETTERS[i]}</span>
               <span className="max-w-full font-display font-semibold leading-tight [hyphens:auto] [overflow-wrap:anywhere]" style={{ fontSize: `clamp(0.85rem, ${opt.length > 14 ? 1.6 : 2.2}vw, ${opt.length > 14 ? "1.05rem" : "1.25rem"})` }}>{opt}</span>
@@ -643,11 +665,11 @@ function ReactionBar({ reactions, onReact }: { reactions: Reaction[]; onReact: (
           ))}
         </AnimatePresence>
       </div>
-      <div role="group" aria-label="Send a reaction" className="glass fixed right-2 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 rounded-full p-1.5 md:flex">
+      <div role="group" aria-label="Send a reaction" className="glass fixed right-2 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 rounded-full p-1.5 md:flex short:hidden!">
         {buttons}
       </div>
       {/* Phones: one button at the bottom right, so the bar never covers the word card or the answers. */}
-      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-center gap-2 md:hidden">
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col items-center gap-2 md:hidden short:flex!">
         {open && <div role="group" aria-label="Send a reaction" className="glass flex flex-col gap-1 rounded-full p-1.5">{buttons}</div>}
         <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? "Close reactions" : "Open reactions"} aria-expanded={open}
           className="glass flex h-12 w-12 items-center justify-center rounded-full text-2xl">{open ? "✕" : "😀"}</button>
@@ -744,9 +766,9 @@ function SpectatorView({ state, meName, onChat }: { state: RoomState; meName: st
       }>
       <div className="glass mx-auto mt-8 max-w-2xl rounded-2xl p-5">
         <h3 className="mb-3 text-xl font-bold">Live picks</h3>
-        <ul className="grid grid-cols-2 gap-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {active.map((p) => (
-            <motion.li key={p.id} layout className={`flex justify-between rounded-lg bg-secondary/60 px-3 py-2 text-sm ${p.online === false ? "opacity-50" : ""}`}>
+            <motion.li key={p.id} layout className={`flex justify-between gap-3 rounded-lg bg-secondary/60 px-3 py-2 text-sm ${p.online === false ? "opacity-50" : ""}`}>
               <span>{p.name}<Left p={p} /></span>
               <AnimatePresence mode="wait">
                 <motion.span key={String(p.choice)} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="font-semibold text-primary">
